@@ -1,0 +1,10 @@
+.venv/
+data/
+refs/
+submissions/*.csv
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+runs/
+kaggle/*/output/
+*.log
