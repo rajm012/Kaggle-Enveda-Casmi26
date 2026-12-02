@@ -40,7 +40,7 @@ for kr in $(python3 -c "import json;print(' '.join(json.load(open('$META')).get(
   args+=(--ro-bind "$src" "/kaggle/input/${kr#*/}")
 done
 
-cp "$NB" "$WORK/source.ipynb"
+[ -z "${SCRIPT:-}" ] && cp "$NB" "$WORK/source.ipynb"
 cat > "$WORK/.runner.py" <<'EOF'
 import time, nbformat
 from nbclient import NotebookClient
@@ -70,6 +70,8 @@ finally:
     log.write(f'finished {time.time() - t0:.0f}s\n')
 EOF
 CMD=(nice -n 10 "$VENV/bin/python" /kaggle/working/.runner.py)
+# SCRIPT=path: run that script (copied to /kaggle/working/.script.py) against an existing work dir instead
+if [ -n "${SCRIPT:-}" ]; then cp "$SCRIPT" "$WORK/.script.py"; CMD=(nice -n 10 "$VENV/bin/python" /kaggle/working/.script.py); fi
 # PROBE=1: run an isolation check (our own code) instead of the notebook
 [ -n "${PROBE:-}" ] && CMD=("$VENV/bin/python" -c "
 import os, socket, torch
