@@ -32,3 +32,23 @@ Next validation needed: **V2** (remove all of the structure's spectra and retrie
 - COCONUT and ChEBI are built as pure class-2 pools (train structures removed). For **V2** the candidate set = pools ∪ train structures, with the query structure's spectra removed from the library.
 - `dmitriigluzdov/casmi26-identity-disjoint-validation-folds` gives ready 5-fold `fold_identity` / `fold_scaffold` per train row (scorer-key aware). Use these for V2/V3 and for training our own scorer/reranker. Public pretrained checkpoints have seen all folds, so they leak on these.
 - Security: never unpickle `*.pkl` or run `*.py` from `data/external/` (untrusted).
+
+## 2026-12-02: V2 ("known structure, no reference spectrum") baselines
+Sets (`src/build_v2.py`, `src/build_candidates.py` → `data/val/`):
+- **v2np**: 250 enveda-np-examples molecules (787 timsTOF spectra). All 57,273 spectra of their identity groups are removed from the library.
+- **v2f0**: 1,473 fold_identity == 0 molecules (1,173 from non-Enveda libraries + 300 from enveda-180; 4,932 spectra). Library = folds 1–4.
+- Candidates = PubChem tier (105.9M) ∪ COCONUT/LOTUS/PubChemLite/ChEBI ∪ train structures within ±10 ppm, deduped by plain IK14.
+  v2np has 1.63M candidates (median 5.5k per molecule), answer coverage 1.000 (0.980 in PubChem). v2f0 has 11.75M (median 7.6k), coverage 0.997 (0.902 in PubChem).
+
+| ranker (no spectra used) | v2np MRR@25 | v2f0 MRR@25 |
+|---|---|---|
+| random | 0.007 | 0.003 |
+| pop = ln(1+substances) + ln(1+PubMed) | 0.777 (exact metric) | 0.121 |
+| pop_np = pop + NP membership + 0.3·synonyms + 0.2·log LOTUS refs | **0.809** (exact) | **0.134** |
+
+v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-doc answers (pop < 3, n=899) **0.010**, high-doc 0.330.
+
+**Takeaways**
+- v2np is an optimistic proxy: its compounds are deliberately common (median answer pop 12.9), and the popularity prior alone puts the answer first 69% of the time.
+- Hidden class-2 molecules have **no public spectra**, so they're likely less documented. Popularity collapses there (0.01 on low-doc), so a spectrum-based structure scorer is what must carry the low-doc molecules. The final ranker should blend it with pop_np and learn how much to trust each.
+- Candidate prefilter idea: the answer's median documentation rank is very high, but pruning by pop would kill low-doc answers. Prune by formula consistency instead.

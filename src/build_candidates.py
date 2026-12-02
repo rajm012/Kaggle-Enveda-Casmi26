@@ -66,7 +66,7 @@ def main(names):
             if not len(d):
                 continue
             flags = [c for c in d.columns if c.startswith(('src_', 'in_'))]
-            d[flags] = d[flags].fillna(False).astype(bool)
+            d[flags] = d[flags].astype('boolean').fillna(False).astype(bool)
             agg = {c: 'max' for c in flags}
             agg.update({c: 'max' for c in d.columns if c.startswith('pc_')})
             agg.update({'smiles': 'first', 'mass': 'first', 'n_spec': 'max'})
