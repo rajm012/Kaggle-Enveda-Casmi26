@@ -167,3 +167,9 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 
 - The leak inflated validation heavily on obscure NPs, because COCONUT-pool decoys are exactly their confusers. A and B go to the LB as probes: kernels `casmi26-ours-v1` (v3 = A) and `casmi26-ours-probe` (B). Assets v4 holds both models.
 - `src/subsets.py`: MRR of saved OOF scores on NP / obscure / NP-obscure answer subsets.
+
+## 2026-12-02: pivot to the public pipeline; panel replay of analog reranking
+- Decision: stop developing our standalone pipeline (LB 0.18) and improve on the public ~0.515 lineage instead.
+- `src/panel_replay.py` replays a rerank of the public pipeline's main list on the NP panel benchmark (dmitriigluzdov, 250 enveda-np-examples molecules, three scenarios). It recovers SMILES for pool candidates (>92%) and scores baseline and rerank on the same restricted lists.
+- **Our analog score adds nothing on top of the public list, and hurts at higher weight.** Best blends: 0.956 → 0.953 (reference elsewhere), 0.973 → 0.965 (no reference), 0.361 → 0.361 (structure removed from pool). The public ranker already uses analogue evidence, including candidates generated from spectral analogues.
+- Public notebooks now at 0.517 (dennis6886 parent-spectrum reranking, newer version; josepedrosolano v66ag), and 0.516 (jcag, exp375 h1n1).
