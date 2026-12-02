@@ -20,10 +20,8 @@ Written row-aligned to data/val/{name}_formula.parquet; load(name) joins it. kee
 from __future__ import annotations
 
 import itertools
-import os
 import re
 import sys
-import time
 import zlib
 from functools import lru_cache
 from multiprocessing import Pool
@@ -31,7 +29,8 @@ from multiprocessing import Pool
 import numpy as np
 import pandas as pd
 import pyarrow as pa
-import pyarrow.parquet as pq
+
+from src import sidecar
 
 ME = 0.000548579909
 MASS = {'C': 12.0, 'H': 1.00782503207, 'N': 14.0030740048, 'O': 15.99491461956, 'P': 30.97376163,
@@ -172,8 +171,9 @@ def _score_molecule(args):
     best = max((v[2] for v in sc.values()), default=0.0)
     order = sorted(v[2] for v in sc.values())
     rank = {f: len(order) - int(np.searchsorted(order, v[2], 'left')) for f, v in sc.items()}  # ties -> worst
-    return [(f, *sc[f], rank[f], best - sc[f][2]) if f in sc else ('', -1.0, False, -1.0, 9999, 9.0)
+    rows = [(f, *sc[f], rank[f], best - sc[f][2]) if f in sc else ('', -1.0, False, -1.0, 9999, 9.0)
             for f in forms]
+    return dict(zip(OUT_SCHEMA.names, zip(*rows)))
 
 
 def _molecule_specs(g, mz_all, it_all, off, decoy_rows, mid):
@@ -191,66 +191,20 @@ def _molecule_specs(g, mz_all, it_all, off, decoy_rows, mid):
     return S
 
 
-def annotate(name, spec_path='data/interim/train_spec.npz', procs=12):
-    t = time.time()
+def annotate(name, spec_path=None, procs=12):
+    spec_path = spec_path or sidecar.spec_path(name)
     q = pd.read_parquet(f'data/val/{name}_queries.parquet')
     qg = dict(tuple(q.groupby('molecule_id')))
     d = np.load(spec_path)
     mz_all, it_all, off = d['mz'], d['inten'], d['offsets']
     decoy_rows = q.row.to_numpy()
-    pf = pq.ParquetFile(f'data/val/{name}_cands.parquet')
-    out_path = f'data/val/{name}_formula.parquet'
-    writer = pq.ParquetWriter(out_path + '.tmp', OUT_SCHEMA)
-    carry, seen, n = None, set(), 0
-    with Pool(procs) as pool:
-        def flush(df):
-            mids = df.molecule_id.to_numpy()
-            cut = np.flatnonzero(mids[1:] != mids[:-1]) + 1
-            bounds = list(zip(np.r_[0, cut], np.r_[cut, len(df)]))
-            jobs, metas = [], []
-            for a, b in bounds:
-                mid = mids[a]
-                assert mid not in seen, f'molecule {mid} is not contiguous in the candidate file'
-                seen.add(mid)
-                sub = df.iloc[a:b]
-                u = sub.drop_duplicates('smiles')
-                jobs.append((u.smiles.tolist(), u.dppm.tolist(),
-                             _molecule_specs(qg[mid], mz_all, it_all, off, decoy_rows, mid)))
-                metas.append((sub.smiles.to_numpy(), u.smiles.to_numpy()))
-            for (rows_smi, u_smi), res in zip(metas, pool.imap(_score_molecule, jobs)):
-                cols = list(zip(*res))
-                pos = pd.Index(u_smi).get_indexer(rows_smi)
-                writer.write_table(pa.table({k: pa.array(np.asarray(v)[pos].tolist() if k == 'formula'
-                                                         else np.asarray(v)[pos], type=OUT_SCHEMA.field(k).type)
-                                             for k, v in zip(OUT_SCHEMA.names, cols)}, schema=OUT_SCHEMA))
-        for gi in range(pf.num_row_groups):
-            df = pf.read_row_group(gi, columns=['molecule_id', 'smiles', 'dppm']).to_pandas()
-            if carry is not None:
-                df = pd.concat([carry, df], ignore_index=True)
-            last = df.molecule_id.iloc[-1]
-            tail = df.molecule_id.eq(last).to_numpy()
-            carry = df[tail].reset_index(drop=True) if gi < pf.num_row_groups - 1 else None
-            done = df[~tail] if carry is not None else df
-            if len(done):
-                flush(done.reset_index(drop=True))
-            n += len(done)
-            print(f'  {name}: row group {gi + 1}/{pf.num_row_groups}, {n:,} rows, {len(seen)} molecules, '
-                  f'{time.time()-t:.0f}s', flush=True)
-    writer.close()
-    assert pq.ParquetFile(out_path + '.tmp').metadata.num_rows == pf.metadata.num_rows
-    os.replace(out_path + '.tmp', out_path)
-    print(f'  {name}: wrote {out_path} {time.time()-t:.0f}s', flush=True)
+
+    def make_job(mid, u):
+        return u.smiles.tolist(), u.dppm.tolist(), _molecule_specs(qg[mid], mz_all, it_all, off, decoy_rows, mid)
+    sidecar.stream(name, 'formula', OUT_SCHEMA, make_job, _score_molecule, procs)
 
 
-def load(name, columns=None):
-    """Candidates joined (row-aligned) with their formula columns, if computed."""
-    c = pd.read_parquet(f'data/val/{name}_cands.parquet', columns=columns)
-    fp = f'data/val/{name}_formula.parquet'
-    if os.path.exists(fp):
-        f = pd.read_parquet(fp)
-        assert len(f) == len(c)
-        c = pd.concat([c, f], axis=1)
-    return c
+load = sidecar.load
 
 
 REPORT_COLS = ['molecule_id', 'is_answer', 'pc_lsid', 'pc_lpmid', 'pc_np', 'pc_lsynonyms',

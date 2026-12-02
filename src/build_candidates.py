@@ -54,6 +54,8 @@ def main(names):
     st['in_train'] = True
     for name in names:
         q = pd.read_parquet(f'data/val/{name}_queries.parquet')
+        if 'inchikey14' not in q:
+            q = q.assign(inchikey14=None)          # test: no answers
         mols = q.groupby('molecule_id').agg(M=('M', 'median'), answer=('inchikey14', 'first'))
         out, t = [], time.time()
         for i, (mid, r) in enumerate(mols.iterrows()):
