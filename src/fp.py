@@ -42,9 +42,18 @@ def _packed(smiles):
     return np.packbits(fp_bits(smiles))
 
 
-def fps_packed(smiles_list, procs=12, chunksize=500):
+def _packed_chunk(smiles):
+    return np.stack([_packed(s) for s in smiles]) if smiles else np.zeros((0, (NBITS + 7) // 8), np.uint8)
+
+
+def fps_packed(smiles_list, procs=12, chunksize=20000):
+    """Packed fingerprints (n, 533) uint8, filled chunk by chunk into one preallocated array (memory-flat)."""
+    out = np.zeros((len(smiles_list), (NBITS + 7) // 8), np.uint8)
+    chunks = [(i, smiles_list[i:i + chunksize]) for i in range(0, len(smiles_list), chunksize)]
     with Pool(procs, initializer=_init) as p:
-        return np.stack(p.map(_packed, smiles_list, chunksize=chunksize))
+        for (i, c), arr in zip(chunks, p.imap(_packed_chunk, [c for _, c in chunks])):
+            out[i:i + len(c)] = arr
+    return out
 
 
 if __name__ == '__main__':

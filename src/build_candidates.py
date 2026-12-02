@@ -6,6 +6,7 @@ Output: data/val/{name}_cands.parquet  (molecule_id, ik14, smiles, mass, dppm, s
 """
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -14,14 +15,17 @@ import numpy as np
 import pandas as pd
 
 PPM = 10.0
-PC = Path('data/external/dmitriigluzdov__casmi26-pubchem-popularity-prior')
+# Kaggle: point CASMI_PC_DIR at the popularity-prior dataset (pc_ik14.npy, pc_*.npy) and CASMI_PC_TIER_DIR at the
+# folder holding pc_mass.npy / pc_off.npy / pc_smiles.npy.
+PC = Path(os.environ.get('CASMI_PC_DIR', 'data/external/dmitriigluzdov__casmi26-pubchem-popularity-prior'))
+PC_TIER = Path(os.environ.get('CASMI_PC_TIER_DIR', PC / 'casmi26-pubchem-tier'))
 PC_FEATS = ['lsid', 'lpmid', 'lpatent', 'lmesh', 'lsynonyms', 'n_depositors', 'n_vendors', 'src_mask', 'np',
             'lotus_refs', 'formula_isomers']
 
 
 class Tier:
     def __init__(self):
-        t = PC / 'casmi26-pubchem-tier'
+        t = PC_TIER
         self.mass = np.load(t / 'pc_mass.npy', mmap_mode='r')
         self.off = np.load(t / 'pc_off.npy', mmap_mode='r')
         self.smi = np.load(t / 'pc_smiles.npy', mmap_mode='r')

@@ -70,7 +70,7 @@ def _worker(job):
     return {'lib_cos': out_cos, 'lib_max': out_max, 'lib_n': out_n}
 
 
-def annotate(name, procs=12):
+def annotate(name, procs=None):
     q = pd.read_parquet(f'data/val/{name}_queries.parquet')
     mp = f'data/val/{name}_libmask.npy'
     n_train = len(np.load('data/interim/train_spec.npz')['offsets']) - 1

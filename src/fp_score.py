@@ -55,14 +55,15 @@ def predict(name, run='runs/fp_v1', spec_path=None):
         meta = build_meta().iloc[rows].reset_index(drop=True)
     meta_np = {c: meta[c].to_numpy() for c in ['prec', 'adduct_id', 'pos', 'tims', 'ce']}
     meta_np['pos'] = meta_np['pos'].astype(np.float32); meta_np['tims'] = meta_np['tims'].astype(np.float32)
-    ck = torch.load(f'{run}/model.pt', map_location='cuda', weights_only=False)
-    model = PeakTransformer(d=ck['args']['d'], layers=ck['args']['layers']).cuda().eval()
+    dev = 'cuda' if torch.cuda.is_available() else 'cpu'
+    ck = torch.load(f'{run}/model.pt', map_location=dev, weights_only=False)
+    model = PeakTransformer(d=ck['args']['d'], layers=ck['args']['layers']).to(dev).eval()
     model.load_state_dict(ck['model'])
     probs = np.zeros((n, NBITS), np.float32)
-    with torch.no_grad(), torch.autocast('cuda', dtype=torch.bfloat16):
+    with torch.no_grad(), torch.autocast(dev, dtype=torch.bfloat16, enabled=dev == 'cuda'):
         for s in range(0, n, 1024):
             idx = np.arange(s, min(n, s + 1024))
-            probs[idx] = torch.sigmoid(model(*batch_tensors(idx, P_mz, P_it, lens, meta_np, 'cuda')).float()).cpu().numpy()
+            probs[idx] = torch.sigmoid(model(*batch_tensors(idx, P_mz, P_it, lens, meta_np, dev)).float()).cpu().numpy()
     df = pd.DataFrame({'molecule_id': q.molecule_id.to_numpy()})
     mids = df.molecule_id.unique()
     pm = np.stack([probs[np.flatnonzero(df.molecule_id.to_numpy() == m)].mean(0) for m in mids])
@@ -87,7 +88,7 @@ def _score_molecule(args):
     return {'fp_ll': ll, 'fp_cos': np.concatenate(cos), 'fp_tani': np.concatenate(tani), 'fp_rank': rank}
 
 
-def score(name, procs=12):
+def score(name, procs=None):
     z = np.load(f'data/val/{name}_fppred.npz')
     pred = dict(zip(z['molecule_id'], z['p']))
     sidecar.stream(name, 'fpscore', SCHEMA, lambda mid, u: (u.smiles.tolist(), pred[mid]), _score_molecule,

@@ -68,9 +68,9 @@ def _formula_chunk(smiles):
     return [_formula_one(s) for s in smiles]
 
 
-def formulas(smiles: list[str], procs=12) -> list[str]:
+def formulas(smiles: list[str], procs=None) -> list[str]:
     chunks = [smiles[i:i + 20000] for i in range(0, len(smiles), 20000)]
-    with Pool(procs) as p:
+    with Pool(sidecar.n_procs(procs)) as p:
         return [f for part in p.imap(_formula_chunk, chunks) for f in part]
 
 
@@ -191,7 +191,7 @@ def _molecule_specs(g, mz_all, it_all, off, decoy_rows, mid):
     return S
 
 
-def annotate(name, spec_path=None, procs=12):
+def annotate(name, spec_path=None, procs=None):
     spec_path = spec_path or sidecar.spec_path(name)
     q = pd.read_parquet(f'data/val/{name}_queries.parquet')
     qg = dict(tuple(q.groupby('molecule_id')))

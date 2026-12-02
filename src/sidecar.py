@@ -23,7 +23,11 @@ def spec_path(name):
     return 'data/interim/test_spec.npz' if name.startswith('test') else 'data/interim/train_spec.npz'
 
 
-def stream(name, side, schema: pa.Schema, make_job, worker, procs=12, read_cols=('smiles', 'dppm'),
+def n_procs(procs=None):
+    return procs or int(os.environ.get('CASMI_PROCS', os.cpu_count() or 4))
+
+
+def stream(name, side, schema: pa.Schema, make_job, worker, procs=None, read_cols=('smiles', 'dppm'),
            pool_init=None, pool_args=()):
     """For each molecule (contiguous rows in the candidate file):
         job = make_job(mid, u)   # u: that molecule's rows deduped by smiles
@@ -35,7 +39,7 @@ def stream(name, side, schema: pa.Schema, make_job, worker, procs=12, read_cols=
     writer = pq.ParquetWriter(out_path + '.tmp', schema)
     cols = ['molecule_id', *read_cols]
     carry, seen, n = None, set(), 0
-    with Pool(procs, initializer=pool_init, initargs=pool_args) as pool:
+    with Pool(n_procs(procs), initializer=pool_init, initargs=pool_args) as pool:
         def flush(df):
             mids = df.molecule_id.to_numpy()
             cut = np.flatnonzero(mids[1:] != mids[:-1]) + 1
