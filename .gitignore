@@ -6,5 +6,6 @@ __pycache__/
 *.pyc
 .ipynb_checkpoints/
 runs/
-kaggle/*/output/
+kaggle/*/output*/
 *.log
+kaggle/assets*/
