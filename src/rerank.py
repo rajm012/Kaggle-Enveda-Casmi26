@@ -14,6 +14,7 @@ Leakage rules for V2 (hidden class-2 answers have no public spectra and are not 
 from __future__ import annotations
 
 import argparse
+import os
 import json
 import time
 from pathlib import Path
@@ -46,7 +47,8 @@ def _rank_in_group(mid_codes, score):
     return r
 
 
-def build(name):
+def build(name, r_top=None, suffix=''):
+    r_top = r_top or R_TOP
     t = time.time()
     import pyarrow.parquet as pq
     has_ans = 'is_answer' in pq.ParquetFile(f'data/val/{name}_cands.parquet').schema_arrow.names
@@ -66,10 +68,14 @@ def build(name):
     has_lib = 'lib_cos' in c
     if has_lib:
         c['r_lib'] = _rank_in_group(codes, (c.lib_cos + 1e-3 * c.lib_n).to_numpy())
-    keep = (c.r_popf <= R_TOP) | (c.r_fp <= R_TOP) | ((c.r_lib <= R_LIB) & (c.lib_cos > 0) if has_lib else False)
+    g0 = c.groupby('molecule_id', sort=False).fp_ll
+    zfp = ((c.fp_ll - g0.transform('mean')) / (g0.transform('std') + 1e-6)).to_numpy()
+    c['r_comb'] = _rank_in_group(codes, c.pop_np_f.to_numpy() + 2 * zfp)   # pop + spectrum, for retrieval
+    keep = (c.r_popf <= r_top) | (c.r_fp <= r_top) | (c.r_comb <= r_top) | \
+        ((c.r_lib <= R_LIB) & (c.lib_cos > 0) if has_lib else False)
     nm = c.molecule_id.nunique()
     cov = c[keep & c.is_answer].molecule_id.nunique() / nm
-    print(f'  {name}: retrieve top{R_TOP} popf ∪ fp -> {keep.sum():,} rows, answer coverage {cov:.3f} '
+    print(f'  {name}: retrieve top{r_top} popf ∪ fp ∪ comb -> {keep.sum():,} rows, answer coverage {cov:.3f} '
           f'(popf alone {c[(c.r_popf <= R_TOP) & c.is_answer].molecule_id.nunique() / nm:.3f}, '
           f'fp alone {c[(c.r_fp <= R_TOP) & c.is_answer].molecule_id.nunique() / nm:.3f})', flush=True)
     # molecule-level stats over ALL candidates, then subset
@@ -95,7 +101,7 @@ def build(name):
         if c[k].dtype == bool and k != 'is_answer':
             c[k] = c[k].astype(np.int8)
     c = c.drop(columns=['pc_src_mask', 'pc_np', 'dppm'])
-    c.to_parquet(f'data/val/{name}_rr.parquet', index=False)
+    c.to_parquet(f'data/val/{name}_rr{suffix}.parquet', index=False)
     print(f'  {name}: wrote {len(c):,} rows {time.time() - t:.0f}s', flush=True)
 
 
@@ -115,25 +121,48 @@ def mrr(df, score, n_total):
 
 PARAMS = dict(objective='lambdarank', metric='ndcg', eval_at=[1, 5, 25], lambdarank_truncation_level=30,
               learning_rate=0.05, num_leaves=31, min_data_in_leaf=50, feature_fraction=0.8,
-              bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=12)
+              bagging_fraction=0.8, bagging_freq=1, lambda_l2=1.0, verbose=-1, num_threads=os.cpu_count() or 4)
 
 
-def _ds(df, feats):
-    import lightgbm as lgb
-    df = df.sort_values('molecule_id', kind='stable')
-    return lgb.Dataset(df[feats], df.is_answer.astype(int), group=df.groupby('molecule_id', sort=False).size().to_numpy(),
-                       free_raw_data=False), df
+TRAIN_TOP = 300      # training rows: top ranks of each retriever + answers + a random share of the rest
+TRAIN_RAND = 0.10
+
+
+def train_mask(df, seed=0):
+    m = df.is_answer.to_numpy().copy()
+    for col, k in (('r_popf', TRAIN_TOP), ('r_fp', TRAIN_TOP), ('r_comb', TRAIN_TOP), ('r_lib', 50)):
+        if col in df:
+            m |= df[col].to_numpy() <= k
+    return m | (np.random.default_rng(seed).random(len(df)) < TRAIN_RAND)
 
 
 def fit(train, feats, rounds=400):
+    """LambdaRank on a subsample of rows (memory: v2f0 at depth 1000 is 2.3M rows per set)."""
     import lightgbm as lgb
-    tr = train[train.groupby('molecule_id').is_answer.transform('any')]   # queries need a positive
-    d, _ = _ds(tr, feats)
+    tr = train[train.groupby('molecule_id').is_answer.transform('any').to_numpy() & train_mask(train)]
+    tr = tr.sort_values('molecule_id', kind='stable')
+    X = tr[feats].to_numpy(np.float32)
+    d = lgb.Dataset(X, tr.is_answer.astype(int).to_numpy(), group=tr.groupby('molecule_id', sort=False).size().to_numpy(),
+                    feature_name=list(feats), free_raw_data=True)
+    del tr
     return lgb.train(PARAMS, d, num_boost_round=rounds)
 
 
-def _read(name):
-    df = pd.read_parquet(f'data/val/{name}_rr.parquet')
+def predict_chunked(model, df, feats, chunk=500_000):
+    out = np.empty(len(df), np.float64)
+    for s0 in range(0, len(df), chunk):
+        out[s0:s0 + chunk] = model.predict(df.iloc[s0:s0 + chunk][feats].to_numpy(np.float32))
+    return out
+
+
+def _read(name, suffix='', extra=('analog', 'analog2')):
+    df = pd.read_parquet(f'data/val/{name}_rr{suffix}.parquet')
+    for e in extra:                                            # row-aligned extras computed on the rr rows
+        pth = Path(f'data/val/{name}_rr{suffix}_{e}.parquet')
+        if pth.exists():
+            x = pd.read_parquet(pth)
+            assert len(x) == len(df), pth
+            df = pd.concat([df, x], axis=1)
     df['base_mid'] = df.molecule_id
     df['molecule_id'] = name + ':' + df.molecule_id          # twins (v1x/v2x) share molecule ids
     df['set'] = name
@@ -150,10 +179,14 @@ def _report(df, n_mol, label):
     return r
 
 
-def cv(train_names, test=(), folds=5, rounds=400, tag='v1', drop=()):
-    parts = [_read(n) for n in train_names]
+def cv(train_names, test=(), folds=5, rounds=400, tag='v1', drop=(), suffix=''):
+    parts = [_read(n, suffix) for n in train_names]
     df = pd.concat([p[0] for p in parts], ignore_index=True)
     n_mol = {n: p[1] for n, p in zip(train_names, parts)}
+    del parts[:]
+    for k in df.columns:                                       # halve memory: features as float32
+        if df[k].dtype == np.float64:
+            df[k] = df[k].astype(np.float32)
     feats = [f for f in features(df) if not any(f.startswith(d) or f.endswith(d) for d in drop)]
     print(f'   {len(feats)} features' + (f' (dropped {drop})' if drop else ''), flush=True)
     base = df.base_mid.unique()
@@ -163,7 +196,7 @@ def cv(train_names, test=(), folds=5, rounds=400, tag='v1', drop=()):
     for k in range(folds):
         m = fit(df[df._fold != k], feats, rounds)
         te = (df._fold == k).to_numpy()
-        df.loc[te, 'lgb'] = m.predict(df.loc[te, feats])
+        df.loc[te, 'lgb'] = predict_chunked(m, df[te], feats)
     res = {f'cv:{n}': _report(df[df.set == n].copy(), n_mol[n], f'{folds}-fold CV {n}') for n in train_names}
     model = fit(df, feats, rounds)
     out = Path(f'runs/rerank_{tag}'); out.mkdir(parents=True, exist_ok=True)
@@ -173,8 +206,8 @@ def cv(train_names, test=(), folds=5, rounds=400, tag='v1', drop=()):
     keep_cols = ['set', 'molecule_id', 'smiles', 'is_answer', 'lgb', 'lib_cos', 'lib_n', 'm_lib_cos']
     df[[k for k in keep_cols if k in df]].to_parquet(out / 'oof.parquet', index=False)
     for tn in test:
-        t, nm = _read(tn)
-        t['lgb'] = model.predict(t[feats])
+        t, nm = _read(tn, suffix)
+        t['lgb'] = predict_chunked(model, t, feats)
         res[f'test:{tn}'] = _report(t, nm, f'train {"+".join(train_names)} -> test {tn}')
         t[[k for k in keep_cols if k in t]].to_parquet(out / f'pred_{tn}.parquet', index=False)
     json.dump({'train': train_names, 'features': feats, 'params': PARAMS, 'rounds': rounds, 'results': res,
@@ -191,10 +224,12 @@ if __name__ == '__main__':
     ap.add_argument('--test', nargs='*', default=[])
     ap.add_argument('--rounds', type=int, default=400)
     ap.add_argument('--tag', default='v1')
+    ap.add_argument('--rtop', type=int, default=None, help='retrieval depth per ranker (default R_TOP)')
+    ap.add_argument('--suffix', default='', help='rr file suffix, e.g. _r1000')
     ap.add_argument('--drop', nargs='*', default=[], help='drop features with these prefixes/suffixes')
     a = ap.parse_args()
     if a.cmd == 'build':
         for nm in a.names:
-            build(nm)
+            build(nm, a.rtop, a.suffix)
     else:
-        cv(a.names, a.test, rounds=a.rounds, tag=a.tag, drop=tuple(a.drop))
+        cv(a.names, a.test, rounds=a.rounds, tag=a.tag, drop=tuple(a.drop), suffix=a.suffix)
