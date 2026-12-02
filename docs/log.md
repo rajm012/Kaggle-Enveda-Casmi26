@@ -90,3 +90,80 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 - Use it as a soft feature, not a hard filter. Even the best hard filter drops 1–6% of answers and gains less than the soft blend.
 - For shrinking candidate sets before expensive scorers (fingerprint / forward models), `gap ≤ 0.3` keeps ~65% of candidates at 94–99% coverage, and top-20 formulas keeps ~72% at 96–98%.
 - Next: score candidates with fp_v1 (predicted vs candidate fingerprint), then a LightGBM LambdaRank over pop features + f_score + fp similarity.
+
+## 2026-12-02: fp_v1 candidate scoring (`src/fp_score.py` → `{name}_fpscore.parquet`)
+- Score per candidate = Bernoulli log-likelihood of its RDKit fingerprint under the model's predicted bit probabilities, averaged over the molecule's spectra (`fp_ll`); cosine and soft Tanimoto are also kept.
+- Results:
+  - **v2np:** `fp_ll` alone MRR 0.157 (answer median rank 80 of ~5.5k). `pop_np_f + 0.5·z(fp_ll)` gives 0.836 (from 0.821).
+  - **v2f0:** `fp_ll` alone **0.197**, better than any popularity prior (pop_np_f 0.164). Answer median rank 29 of ~7.6k. `pop_np_f + 2·z(fp_ll)` gives 0.245.
+
+## 2026-12-02: library-match features + class-1 twins (`src/libfeat.py`)
+- Per candidate: best cosine of the query spectra against that candidate's train spectra (`lib_cos`, `lib_max`), plus `lib_n` (number of library spectra).
+- Class-1 twins share each V2 set's candidates but put the answer's spectra back in the library:
+  - **v1np:** library = everything outside enveda-np-examples. All answers are in the library; `lib_cos` alone gives 0.912 (V1 0.924).
+  - **v1f0:** library = all train except the query spectra; 67% of answers are in the library.
+- In V2 no answer is in the library. 21% of pop_np's top-1 picks on v2np are library compounds whose spectra don't match. "In library but not matching ⇒ not the answer" is a real test-time signal for class-2 and class-3 molecules.
+
+## 2026-12-02: LambdaRank reranker (`src/rerank.py`, runs/rerank_*)
+- **Retrieval:** per molecule, the union of the top 300 by pop_np_f, the top 300 by fp_ll, and the top 50 library matches. Coverage: v2np 0.996, **v2f0 0.910** (pop alone 0.621, fp alone 0.778).
+- **Features (61):** PubChem priors and depositor bits (spectral-library bit dropped), NP flags, formula (f_*), fingerprint scores (fp_*), library match (lib_*), and within-molecule ranks, z-scores and gaps to the best.
+- **Leakage guards:** no `in_train` / `n_spec`, and no src_mask bit 1. Class-1/class-2 twins always share a CV fold.
+- **Model:** LightGBM lambdarank, 400 rounds, lr 0.05, 31 leaves.
+
+| training → evaluation | v2f0 | v1f0 | v2np | v1np |
+|---|---|---|---|---|
+| best simple ranker (no model) | 0.245 (pop_np_f+2z fp) | 0.543 (lib) | 0.836 | 0.912 (lib) |
+| v2np only, no lib feats (5-fold) | | | 0.864 | |
+| v2np only, with lib feats (5-fold) | | | 0.949 | |
+| v2f0+v1f0 (5-fold CV) | 0.490 | 0.760 | | |
+| v2f0+v1f0 → np sets (held out) | | | 0.923 | 0.887 |
+| …without lib features | 0.431 | 0.440 | 0.651 | 0.651 |
+| …without formula features | 0.471 | 0.755 | 0.914 | 0.899 |
+| …without fp features (rr_fp_* kept by mistake) | 0.467 | 0.757 | 0.928 | 0.886 |
+| **all four sets jointly (5-fold CV)** → `runs/rerank_all4` | **0.484** | **0.760** | **0.952** | **0.926** |
+| …all four, without any fp feature (clean) | 0.370 | 0.734 | 0.941 | 0.923 |
+
+- The spectrum model is what carries obscure molecules: fp features are worth +0.11 on v2f0 but only +0.01 on v2np.
+- Fold-0-only training transfers poorly to the NP sets without library features (0.651), because fold 0 is mostly obscure compounds and the model underweights popularity. Training on all four sets jointly is necessary.
+- A hard class-1 gate (`lgb + 100·lib_cos·[lib_cos ≥ τ]`) is worse for every τ (mean 0.780 → 0.677–0.770), since the model already uses library evidence better than a fixed rule.
+- Top gain features (all4): lib_max, rr_fp_cos, pc_lsynonyms, pc_lsid, r_popf, r_lib, fp_rank.
+- **Caveat:** V2 answers are spectral-library compounds, so they're better documented than hidden class-2 answers (Enveda NPs with no public spectra). The prior features may transfer worse than these numbers suggest.
+
+## 2026-12-02: Kaggle packaging (`kaggle/ours_v1`, dataset `casmi26-ours-assets`)
+- CPU-only notebook, which avoids the 2-GPU-session limit. RDKit 2026.03.3 comes from the `metric/rdkit-2026-3-3-wheel` dataset; the PubChem tier from `dmitriigluzdov/casmi26-pubchem-popularity-prior`.
+- It runs `src.predict` end to end and falls back to a valid placeholder file on any error.
+- **Kaggle v1 commit run:** 1213 public test spectra / 400 molecules, 3176 s on 4 CPUs (fp scoring of 4.6M candidates is 2350 s of that). 400 lists of 25, no fallback. Not submitted yet.
+
+## 2026-12-02: deeper retrieval, virtual tier, spectral analogs
+- **Virtual NP tier** (`src/vt.py`, ishankarnick vt0: 47.7M one-step derivatives of NP parents): the v2np answer is in the ±10 ppm VT window for only **0.8%** of molecules. Parked: no measurable value for class-2 answers, which are all PubChem compounds.
+- **Retrieval depth 1000** (`rerank build --rtop 1000 --suffix _r1000`), adding the combined ranker pop_np_f + 2·z(fp_ll): v2f0 answer coverage 0.910 → **0.969**. Rows per set ~6× (v2f0 2.27M). CV training subsamples non-answer rows outside the top 300 (10%) and uses float32 to fit in 9 GB.
+- **Spectral analog features** (`src/analog.py`, MS2Query-style). Library = allowed train spectra as a sparse matrix over 0.01 Da fragment and neutral-loss bins (top 32 peaks). Each query spectrum takes its top 30 same-polarity hits, and each molecule keeps 20 neighbour structures weighted by similarity. Per candidate, Morgan Tanimoto to the neighbours gives an_max (max w·tani), an_top, an_wmean and an_w1. ~7–17 min per set.
+
+| all four sets jointly, 5-fold CV | v2f0 | v1f0 | v2np | v1np |
+|---|---|---|---|---|
+| all4 (depth 300) | 0.484 | 0.760 | 0.952 | 0.926 |
+| **all4, depth 1000 + analog** → `runs/rerank_all4_r1000_analog` | **0.568** | **0.796** | 0.951 | **0.935** |
+
+- an_max becomes the top gain feature (0.31), ahead of r_comb (0.22). "What do the structures of spectrally similar library compounds look like" is the strongest single signal for obscure molecules, and it works without the answer being in any library.
+- **Analog v2** (`--v2`: MACCS Tanimoto, top-3 mean, kNN consensus-fingerprint cosine/log-lik → `_analog2`): CV v2f0 0.580, v1f0 0.798, v2np 0.955, v1np 0.933 (`runs/rerank_all4_r1000_analog2`). Small gain; an_k3 is the 4th-ranked feature.
+
+## 2026-12-02: first leaderboard results, and a validation leak that broke them
+| submission | public LB |
+|---|---|
+| reference repro (dennis6886 parent-spectrum reranking) | 0.515 |
+| ours v1 (all4 reranker) | **0.171** |
+| ours v2 (+ analog, depth 1000) | **0.181** |
+
+- **The visible test.parquet is a format example drawn from the training spectra.** The rerun scores hidden Enveda timsTOF spectra, so local test lists say nothing about LB behaviour.
+- **Leak found: `src_coconut`.** The COCONUT candidate dataset (prvsiyan) excludes training structures: only 21k of its 850k entries are train structures. Every validation answer is a train structure, so in validation `src_coconut=1` ⇒ never the answer. The model learned this (flipping the flag costs 4.3 score units, 2.2 SD). On test, COCONUT-pool candidates fill 0 of 10,000 top-25 slots, although 93% of molecules have one in the retrieved set and 97% of them are PubChem compounds with above-average documentation. The hidden answers are Enveda natural products, and the public 0.46–0.51 pipelines search train structures + COCONUT *first*. Our model systematically buried that pool.
+- **Lesson:** any feature that encodes how the candidate pools were assembled relative to the training structures leaks in validation, because validation answers are training structures by construction. Fix: drop all `src_*` flags. NP membership stays available through `npb_*` (PubChem-side bits, independent of train membership).
+- **Retrains without the leak** (both with analog v2, depth 1000):
+
+| 5-fold CV | v2f0 | v1f0 | v2np | v1np | v2f0 NP-obscure (36) |
+|---|---|---|---|---|---|
+| with src_* (leaky) | 0.579 | 0.798 | 0.955 | 0.932 | 0.745 |
+| **A: no src_*** → `runs/rerank_all4_r1000_an2_nosrc` | 0.521 | 0.759 | 0.910 | 0.913 | 0.283 |
+| **B: no src_*, no PubChem documentation** (pc_*, dep_*, pop*, r_comb, in_pubchem) → `..._nodoc` | 0.378 | 0.725 | 0.568 | 0.889 | |
+
+- The leak inflated validation heavily on obscure NPs, because COCONUT-pool decoys are exactly their confusers. A and B go to the LB as probes: kernels `casmi26-ours-v1` (v3 = A) and `casmi26-ours-probe` (B). Assets v4 holds both models.
+- `src/subsets.py`: MRR of saved OOF scores on NP / obscure / NP-obscure answer subsets.
