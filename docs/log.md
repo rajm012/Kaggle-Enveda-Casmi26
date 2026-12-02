@@ -52,3 +52,41 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 - v2np is an optimistic proxy: its compounds are deliberately common (median answer pop 12.9), and the popularity prior alone puts the answer first 69% of the time.
 - Hidden class-2 molecules have **no public spectra**, so they're likely less documented. Popularity collapses there (0.01 on low-doc), so a spectrum-based structure scorer is what must carry the low-doc molecules. The final ranker should blend it with pop_np and learn how much to trust each.
 - Candidate prefilter idea: the answer's median documentation rank is very high, but pruning by pop would kill low-doc answers. Prune by formula consistency instead.
+
+## 2026-12-02: reference submission scored
+- `oppenheimer6th/casmi26-repro-0515-v5` scored **0.515** public, matching the source notebook. Its commit-run log shows the ICEBERG/GLACIER wheel install failing (Kaggle image is now Python 3.13, wheels are cp312), so that rerank stage is a no-op and isn't needed to reach 0.515.
+
+## 2026-12-02: OOM incident
+- At 06:33 the v2f0 formula job (whole 11.75M-row candidate table plus a 10M-entry SMILES→formula dict, 8.7 GB RSS) and fp training together exhausted the 15 GB RAM. systemd then killed the entire Claude app scope, which took down training, the formula job and the submit watcher.
+- Fixes:
+  - `src/formula.py` streams per molecule; workers never load the spectrum store. Parent peak is about 1.1 GB.
+  - Long jobs run sequentially in a capped user service (`systemd-run --user -p MemoryMax=10G`, `scripts/chain_fp_formula.sh`) outside the app scope.
+
+## 2026-12-02: fp_v1 spectrum→fingerprint model (`src/train_fp.py`, `runs/fp_v1/`)
+- Peak transformer, 8.0M params, 6 epochs (18,750 steps × 512), 75 min on the local GPU.
+- Trained on fold_identity ≠ 0 minus the v2np groups (1.60M spectra); validated on 20k fold-0 spectra.
+- Val Tanimoto@0.5 by epoch: 0.451 → 0.484 → 0.501 → 0.510 → 0.515 → **0.516** (BCE 0.0415). It's plateauing, so more epochs alone won't help much.
+- Not yet used for ranking.
+
+## 2026-12-02: formula scoring (`src/formula.py` → `data/val/{name}_formula.parquet`)
+- Candidate formula is RDKit CalcMolFormula. For each distinct formula in a molecule's window, `f_frag` is computed per spectrum and averaged:
+  - Gaussian(2 mDa)-weighted fraction of raw fragment intensity explainable by a sub-formula of the precursor ion, with fragment H bounded by RDBE ≥ −1 and by the ion's H+1,
+  - minus the same explanation rate on decoy peaks (peaks of 6 random other spectra).
+- `f_score = f_frag − 0.03·|precursor ppm|`.
+- The decoy correction is essential. Raw explained fraction is about 0.99 for every formula, because big CHNO formulas explain almost anything at 5 mDa.
+- Grid (v2np): raw explained fraction 0.088 top-1 → decoy-corrected 0.28 → + ppm 0.36 → + raw-intensity weights 0.42.
+
+| | v2np | v2f0 |
+|---|---|---|
+| formulas per molecule (median / p90) | 29 / 109 | 30 / 93 |
+| answer formula rank 1 / ≤3 / ≤5 / ≤10 / ≤20 | .444 / .760 / .876 / .948 / .980 | .474 / .687 / .792 / .897 / .964 |
+| pop_np MRR | 0.805 (exact 0.809) | 0.134 (exact 0.135) |
+| hard filter top-10 formulas (keeps 55% of cands) | 0.772 (cov .948) | 0.144 (cov .897) |
+| hard filter gap ≤ 0.3 (keeps 63–68%) | 0.812 (cov .988) | 0.149 (cov .944) |
+| **soft: pop_np + 16·f_score** (`pop_np_f`) | **0.821** (exact **0.825**) | **0.164** (exact **0.167**) |
+
+**Takeaways**
+- Formula score is a useful, cheap signal: +0.016 on v2np and +0.03 on v2f0 (+23% relative).
+- Use it as a soft feature, not a hard filter. Even the best hard filter drops 1–6% of answers and gains less than the soft blend.
+- For shrinking candidate sets before expensive scorers (fingerprint / forward models), `gap ≤ 0.3` keeps ~65% of candidates at 94–99% coverage, and top-20 formulas keeps ~72% at 96–98%.
+- Next: score candidates with fp_v1 (predicted vs candidate fingerprint), then a LightGBM LambdaRank over pop features + f_score + fp similarity.

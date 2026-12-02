@@ -36,6 +36,8 @@ def add_priors(c):
     np_bits = f('pc_np').astype(int) if 'pc_np' in c else 0
     nat = (np_bits > 0) | c.get('src_coconut', False) | c.get('src_lotus', False)
     c['pop_np'] = c['pop'] + 1.0 * nat.astype(float) + 0.3 * f('pc_lsynonyms') + 0.2 * np.log1p(f('pc_lotus_refs'))
+    if 'f_score' in c:   # formula fragment score (src.formula), as a soft term
+        c['pop_np_f'] = c['pop_np'] + 16.0 * c['f_score']
     c['random'] = np.random.default_rng(0).random(len(c))
     return c
 
@@ -46,11 +48,13 @@ if __name__ == '__main__':
     ap.add_argument('--scores', nargs='*', default=['random', 'pop', 'pop_np'])
     ap.add_argument('--exact', action='store_true')
     a = ap.parse_args()
+    a.scores = [x for x in a.scores] + (['pop_np_f'] if 'pop_np_f' not in a.scores else [])
     for name in a.names:
-        c = add_priors(pd.read_parquet(f'data/val/{name}_cands.parquet'))
+        from src.formula import load
+        c = add_priors(load(name))
         q = pd.read_parquet(f'data/val/{name}_queries.parquet')
         print(f'== {name}  molecules {c.molecule_id.nunique()}  coverage {c.groupby("molecule_id").is_answer.any().mean():.3f}')
-        for s in a.scores:
+        for s in [x for x in a.scores if x in c]:
             m, top1, in25 = mrr_from_scores(c, s)
             line = f'  {s:10s} MRR@25 {m:.4f}  top1 {top1:.3f}  in-top25 {in25:.3f}'
             if a.exact:
