@@ -87,4 +87,6 @@ exec bwrap "${args[@]}" --chdir /kaggle/working --clearenv \
   --setenv PATH "$VENV/bin:/usr/bin:/bin" --setenv HOME /kaggle/working --setenv TMPDIR /tmp \
   --setenv JUPYTER_RUNTIME_DIR /kaggle/working/.jupyter --setenv MPLCONFIGDIR /kaggle/working/.mpl \
   --setenv KAGGLE_IS_COMPETITION_RERUN 1 --setenv KAGGLE_KERNEL_RUN_TYPE Batch \
+  --setenv PIP_TARGET /kaggle/working/.pip_target --setenv PYTHONPATH /kaggle/working/.pip_target \
+  --setenv PIP_DISABLE_PIP_VERSION_CHECK 1 \
   "${CMD[@]}"
