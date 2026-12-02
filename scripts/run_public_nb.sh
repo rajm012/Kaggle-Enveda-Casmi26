@@ -6,7 +6,9 @@
 #     invisible; only the Python install (miniconda + this repo's .venv) is mounted, read-only;
 #   - read-only datasets under /kaggle/input (bind mounts, so pathlib.rglob finds files);
 #   - one writable folder, mounted at /kaggle/working;
-#   - the GPU device nodes, /sys read-only, an empty /tmp, a cleared environment.
+#   - the GPU device nodes, /sys read-only, an empty /tmp, a cleared environment;
+#   - os.cpu_count() = 4 like a Kaggle GPU box (CPUS=n to change): notebooks size fork pools by it, and 16
+#     forked workers holding copies of million-string lists overrun this 15 GB machine.
 #
 # usage: scripts/run_public_nb.sh <kernel_dir> <competition_dir> <work_dir>
 #   e.g. scripts/run_public_nb.sh kaggle/repro_0517 data/replay/competition data/replay/work_0517
@@ -91,4 +93,5 @@ exec bwrap "${args[@]}" --chdir /kaggle/working --clearenv \
   --setenv KAGGLE_IS_COMPETITION_RERUN 1 --setenv KAGGLE_KERNEL_RUN_TYPE Batch \
   --setenv PIP_TARGET /kaggle/working/.pip_target --setenv PYTHONPATH /kaggle/working/.pip_target \
   --setenv PIP_DISABLE_PIP_VERSION_CHECK 1 \
+  --setenv PYTHON_CPU_COUNT "${CPUS:-4}" \
   "${CMD[@]}"

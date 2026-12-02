@@ -173,3 +173,13 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 - `src/panel_replay.py` replays a rerank of the public pipeline's main list on the NP panel benchmark (dmitriigluzdov, 250 enveda-np-examples molecules, three scenarios). It recovers SMILES for pool candidates (>92%) and scores baseline and rerank on the same restricted lists.
 - **Our analog score adds nothing on top of the public list, and hurts at higher weight.** Best blends: 0.956 → 0.953 (reference elsewhere), 0.973 → 0.965 (no reference), 0.361 → 0.361 (structure removed from pool). The public ranker already uses analogue evidence, including candidates generated from spectral analogues.
 - Public notebooks now at 0.517 (dennis6886 parent-spectrum reranking, newer version; josepedrosolano v66ag), and 0.516 (jcag, exp375 h1n1).
+
+## 2026-12-02: probe LB results; local replay memory limit
+| submission | public LB |
+|---|---|
+| ours v2 (leaky src_*) | 0.181 |
+| **probe A: no src_*** | **0.247** |
+| **probe B: no src_*, no PubChem documentation** | **0.268** |
+
+- The leak fix is worth +0.066 on the hidden set. Dropping documentation features adds +0.021 more, the opposite of CV (B is far worse in CV), because validation answers are well-documented training structures while hidden answers are obscure Enveda NPs. CV is not a usable guide for anything correlated with "is a training-like structure". The best of ours is still 0.25 below the public lineage, so the pivot stands.
+- Local replay of the 0.517 notebook: Engine 2 (prvsiyan two-ranker + COCONUT/ChEBI/PubChemLite pool over the full train library) runs out of *system* memory on this 15 GB machine at ~8.2 GB of its own (desktop apps hold ~6 GB, 4 GB swap already in use). Kaggle has ~30 GB. Two launcher fixes: the sandbox's `--die-with-parent` killed runs whose launching shell exited (run the scope as a blocking background job), and `PYTHON_CPU_COUNT=4` (Kaggle parity; the engine sizes its fork pools by `os.cpu_count()`). `snapshot_stages.sh` now follows the systemd scope and logs cgroup memory to `mem.log`.
