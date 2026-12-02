@@ -1,22 +1,32 @@
 #!/usr/bin/env bash
-# Run a public Kaggle notebook locally inside a bubblewrap sandbox that recreates /kaggle/input and /kaggle/working.
-# Each dataset / kernel source of the kernel-metadata.json is bind-mounted (real dirs, so pathlib.rglob finds files);
-# the competition folder is a replay set (labelled stand-in for the hidden test) or data/raw.
+# Run a public Kaggle notebook locally inside a locked-down bubblewrap sandbox that recreates /kaggle/input and
+# /kaggle/working. Public notebooks exec code from many anonymous authors, so the sandbox gives them:
+#   - no network (--unshare-all), a fresh PID/IPC namespace, killed with the parent;
+#   - NO home directory: credentials (~/.kaggle, ~/.config, browser profiles, ssh keys) and other projects are
+#     invisible; only the Python install (miniconda + this repo's .venv) is mounted, read-only;
+#   - read-only datasets under /kaggle/input (bind mounts, so pathlib.rglob finds files);
+#   - one writable folder, mounted at /kaggle/working;
+#   - the GPU device nodes, /sys read-only, an empty /tmp, a cleared environment.
 #
 # usage: scripts/run_public_nb.sh <kernel_dir> <competition_dir> <work_dir>
 #   e.g. scripts/run_public_nb.sh kaggle/repro_0517 data/replay/competition data/replay/work_0517
-# The executed notebook is written to <work_dir>/executed.ipynb; progress goes to <work_dir>/run.log.
+# The executed notebook goes to <work_dir>/executed.ipynb; progress to <work_dir>/run.log.
 set -eu
 KDIR=$(realpath "$1"); COMPDIR=$(realpath "$2"); WORK=$3
 mkdir -p "$WORK"; WORK=$(realpath "$WORK")
 ROOT=$(realpath "$(dirname "$0")/..")
 EXT=$ROOT/data/external
+VENV=$ROOT/.venv
+BASE=$(sed -n 's/^home = //p' "$VENV/pyvenv.cfg"); BASE=$(dirname "$BASE")      # e.g. /home/user/miniconda3
 META=$KDIR/kernel-metadata.json
 NB=$KDIR/$(python3 -c "import json;print(json.load(open('$META'))['code_file'])")
 
-args=()
-for d in /usr /etc /home /opt /var /run /sys /tmp /srv /snap /mnt /media /root; do [ -e $d ] && args+=(--bind $d $d); done
+args=(--unshare-all --die-with-parent --new-session --tmpfs /)
+for d in /usr /etc /opt /sys; do [ -e $d ] && args+=(--ro-bind $d $d); done
 for l in bin lib lib64 sbin; do [ -L /$l ] && args+=(--symlink "$(readlink /$l)" /$l); done
+args+=(--dev /dev --proc /proc --tmpfs /tmp)
+for g in /dev/nvidia*; do [ -e "$g" ] && args+=(--dev-bind "$g" "$g"); done
+args+=(--ro-bind "$BASE" "$BASE" --ro-bind "$VENV" "$VENV")
 args+=(--dir /kaggle --dir /kaggle/input --bind "$WORK" /kaggle/working)
 args+=(--ro-bind "$COMPDIR" /kaggle/input/enveda-CASMI26-molecule-id-mass-spectra)
 for ds in $(python3 -c "import json;print(' '.join(json.load(open('$META'))['dataset_sources']))"); do
@@ -31,10 +41,8 @@ for kr in $(python3 -c "import json;print(' '.join(json.load(open('$META')).get(
 done
 
 cp "$NB" "$WORK/source.ipynb"
-exec bwrap --tmpfs / "${args[@]}" --dev-bind /dev /dev --proc /proc --chdir /kaggle/working \
-  --setenv KAGGLE_IS_COMPETITION_RERUN 1 --setenv KAGGLE_KERNEL_RUN_TYPE Batch \
-  nice -n 10 "$ROOT/.venv/bin/python" - <<'EOF'
-import sys, time, nbformat
+cat > "$WORK/.runner.py" <<'EOF'
+import time, nbformat
 from nbclient import NotebookClient
 nb = nbformat.read('/kaggle/working/source.ipynb', as_version=4)
 log = open('/kaggle/working/run.log', 'a', buffering=1)
@@ -48,6 +56,7 @@ class Client(NotebookClient):
         finally:
             for o in cell.get('outputs', []):
                 txt = o.get('text') or ''.join(o.get('data', {}).get('text/plain', ''))
+                txt = txt or '\n'.join(o.get('traceback', []))
                 if txt:
                     log.write(txt[-3000:] + ('\n' if not txt.endswith('\n') else ''))
             log.write(f'[{time.time() - t0:7.0f}s] cell {cell_index} done\n')
@@ -60,3 +69,22 @@ finally:
     nbformat.write(nb, '/kaggle/working/executed.ipynb')
     log.write(f'finished {time.time() - t0:.0f}s\n')
 EOF
+CMD=(nice -n 10 "$VENV/bin/python" /kaggle/working/.runner.py)
+# PROBE=1: run an isolation check (our own code) instead of the notebook
+[ -n "${PROBE:-}" ] && CMD=("$VENV/bin/python" -c "
+import os, socket, torch
+print('home dirs visible:', [d for d in os.listdir('/home')] if os.path.exists('/home') else 'no /home')
+print('miniconda readable, writable:', os.access('$BASE', os.R_OK), os.access('$BASE', os.W_OK))
+print('kaggle creds visible:', os.path.exists('$HOME/.kaggle/kaggle.json'), '| gh config:', os.path.exists('$HOME/.config/gh'))
+try:
+    socket.create_connection(('8.8.8.8', 53), timeout=3); print('network: OPEN')
+except OSError as e: print('network: blocked', e)
+print('inputs:', len(os.listdir('/kaggle/input')), 'mounts; working writable:', os.access('/kaggle/working', os.W_OK))
+print('dataset dir writable:', os.access('/kaggle/input/casmi26-vt0', os.W_OK))
+print('cuda:', torch.cuda.is_available())
+")
+exec bwrap "${args[@]}" --chdir /kaggle/working --clearenv \
+  --setenv PATH "$VENV/bin:/usr/bin:/bin" --setenv HOME /kaggle/working --setenv TMPDIR /tmp \
+  --setenv JUPYTER_RUNTIME_DIR /kaggle/working/.jupyter --setenv MPLCONFIGDIR /kaggle/working/.mpl \
+  --setenv KAGGLE_IS_COMPETITION_RERUN 1 --setenv KAGGLE_KERNEL_RUN_TYPE Batch \
+  "${CMD[@]}"
