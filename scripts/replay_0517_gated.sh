@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Local replay of the 0.517 notebook on a 15 GB machine, started only when enough memory is free (never stacked on
 # other heavy jobs): 1) Engine 2 alone (scripts/run_engine2.py), 2) the full notebook, which reuses the engine lists
+# The scopes cap RAM (an overrun is killed inside the scope, not by the global OOM killer) and may use free swap.
 # via scripts/sitecustomize_eng.py. usage: scripts/replay_0517_gated.sh <work_dir> [min_free_GB]
 set -u
 cd "$(dirname "$0")/.."
@@ -24,7 +25,7 @@ if [ ! -s "$W/eng_lists.precomputed.json" ]; then
   echo "$(date +%H:%M) waiting for ${NEED} GB free (engine)"; wait_free "$NEED"
   echo "$(date +%H:%M) engine start"
   memlog casmi-eng2 "$W/mem_eng.log" "$W/engine.log" &
-  SCRIPT=scripts/run_engine2.py systemd-run --user --scope -q --unit=casmi-eng2 -p MemoryMax=10G \
+  SCRIPT=scripts/run_engine2.py systemd-run --user --scope -q --unit=casmi-eng2 -p MemoryMax="${ENG_MAX:-9G}" \
     scripts/run_public_nb.sh kaggle/repro_0517 data/replay/competition "$W"
   wait
   tail -3 "$W/engine.log"
@@ -36,7 +37,7 @@ fi
 echo "$(date +%H:%M) waiting for 9 GB free (notebook)"; wait_free 9
 echo "$(date +%H:%M) notebook start"
 scripts/snapshot_stages.sh "$W" casmi-replay0517 &
-systemd-run --user --scope -q --unit=casmi-replay0517 -p MemoryMax=11G \
+systemd-run --user --scope -q --unit=casmi-replay0517 -p MemoryMax="${NB_MAX:-9G}" \
   scripts/run_public_nb.sh kaggle/repro_0517 data/replay/competition "$W"
 echo "notebook exit $?"; wait
 grep -a "engine lists" "$W/submission_pipeline.log" | tail -2
