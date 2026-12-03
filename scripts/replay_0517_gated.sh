@@ -20,6 +20,7 @@ memlog() {      # $1 unit, $2 log file, $3 progress file
     sleep 30
   done
 }
+systemctl --user reset-failed casmi-eng2.scope casmi-replay0517.scope 2>/dev/null
 mkdir -p "$W/.pip_target"; cp scripts/sitecustomize_eng.py "$W/.pip_target/sitecustomize.py"
 if [ ! -s "$W/eng_lists.precomputed.json" ]; then
   echo "$(date +%H:%M) waiting for ${NEED} GB free (engine)"; wait_free "$NEED"
