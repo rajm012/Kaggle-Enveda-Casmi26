@@ -259,3 +259,24 @@ score any structure without running downloaded code). Results in `data/val/{miss
   `ANALOG_MAX_HOURS = 6.5`. Hidden = 400 molecules (1.6x the replay) on 4 vCPUs. If the analog channel or ICE+GL v2 are
   skipped there, their LB steps were noise and freeing time (e.g. the virtual tier, 2/250 recall) is the lever.
   The full local replay (with swap) will give per-cell timings to scale.
+
+## 2026-12-04: full local replay of 0.517 (V66AG + vt_tail_restore) and the hidden-run time budget
+**Replay** (`scripts/replay_0517_gated.sh`, 4-CPU parity, RTX 4050, 16 GB swap): exit 0, 0 tracebacks. Engine 2 2865 s
+(standalone) + notebook 7508 s = 2.9 h for 250 molecules / 1184 spectra. Frozen pipeline cell 4915 s (ICE 1246 s, GL 317 s
+on GPU), then ExtLib 92, P5 tail 834, FR 3-25 57, APRIOR 59, UNIQ 14, NPX 67 (gate failed, no-op), NPF 49 (no-op),
+E180X 3, analog 316, VT overlay 805, vt_tail_restore 130 s.
+**Stage MRR on the 250 Enveda panel lists (answers in pool, so in-pool behaviour only):** frozen pipeline 0.9046 ->
+parallax 0.9004 -> ExtLib 0.9073 -> P5/FR/APRIOR +0.0004 -> VT overlay **0.8949 (-0.013)** -> vt_tail_restore 0.8978.
+The VT overlay costs in-pool lists 0.013 (it exists for out-of-pool answers); vt_tail_restore wins back a quarter.
+**Kaggle vs this laptop:** our own `src.formula` stage on the same 400 visible molecules (4.59M candidates, 4 procs)
+took 335 s on Kaggle (ours_v1 log) and 110 s here: **~3x slower per process**. Kaggle's visible test is 400 molecules /
+1213 spectra, the hidden set ~400 / ~1500, i.e. 1.6x the replay. Scaling the replay (CPU stages x1.6 x3, GPU x1.6 x1.3)
+puts the frozen pipeline alone near 9 h, which cannot be right since the notebook scores; so the scaling is pessimistic
+for some stages, but the margin is clearly thin. The analog channel starts at 2.5 h locally (would be ~6-7.6 h on the
+hidden run against its 6.5 h guard); the VT overlay and ICE+GL v2 take whatever is left of 8.75 h. **The +0.002/+0.003
+LB steps credited to these stages may come from runs where they were skipped or cut.** Commit runs are smoke
+(the 0.515 copy finished in 593 s), so no public log shows hidden-run timings.
+**Probe `kaggle/probe_timing`** = repro_0520 + a final cell counting k = late stages skipped or time-cut (analog
+skipped, VT lists missing for >5% of molecules, ICE+GL v2 budget below the nominal 1500 s) and replacing the lists of
+hash buckets 0..3k-1 of 10 by 'C': public ~0.520 / 0.36 / 0.21 / 0.05 for k = 0/1/2/3, exactly 0.000 if the cell
+fails. k = 0 doubles as the 0.520 reproduction anchor, so it replaces `repro_0520` in the submission queue.
