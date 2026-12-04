@@ -246,3 +246,16 @@ score any structure without running downloaded code). Results in `data/val/{miss
 - **But V66AG's analog channel (already in 0.517) is the same idea with spectral parents**: for 71-78% of the editor's hits
   the producing parent has library spectra. The complementary part is parents without spectra (COCONUT-only, 22-29% of hits,
   ~12 of 250 molecules): ~+0.017 on the removed scenario, perhaps +0.005 on the board. Real but small, like every public step.
+
+## 2026-12-04: more negative results, and the time-budget question
+- **Mass calibration is a dead lever** (`src/analysis/mass_prior.py`): truth ppm (exact - measured) is -1.87 positive-only,
+  -0.47 negative-only, but a polarity-aware or stronger mass prior changes nothing on the panel main lists (0.9548 /
+  0.9706 / 0.3605 for every setting): 77% of lists hold one formula in their top 25, and only 6.7% of candidates are > 5 ppm off.
+- **Near-misses** (truth at ranks 2-5, 42 lists): all are same-formula isomers (median Tanimoto 0.64 to the rank-1
+  structure). With the answer in the pool the truth is usually the better-documented one and loses by a small ranker margin
+  (0.1-0.8); that is what the 0.520 overlay targets. Generated answers (pool removed) have no documentation and always lose.
+- **Open question: do late stages run on the hidden rerun at all?** The notebook has per-stage wall-clock budgets
+  (N1C 30 min, P5 90, FR 3-25 40, APRIOR 25, UNIQ 30+20, NPX 20, E180X 15, ICE+GL v2 25 within 8.75 h) and
+  `ANALOG_MAX_HOURS = 6.5`. Hidden = 400 molecules (1.6x the replay) on 4 vCPUs. If the analog channel or ICE+GL v2 are
+  skipped there, their LB steps were noise and freeing time (e.g. the virtual tier, 2/250 recall) is the lever.
+  The full local replay (with swap) will give per-cell timings to scale.
