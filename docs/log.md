@@ -308,3 +308,14 @@ the held-out NP windows with the fold-safe model (`src/analysis/channel_slots.py
 flags zeroed (= hidden answers in PubChem but in no NP catalogue): mean slot RR, all strata, current S x5 0.220 vs
 S,S,S,z,z 0.214, S,z,S,z,S 0.203, z x5 0.113 (PubMed-0 stratum: 0.086 vs 0.086-0.092). Documentation still orders
 better than the spectrum alone even for undocumented answers, because the fold-safe z is weak (rank-1 ~5%). No change.
+
+## 2026-12-04: ICE+GL v2 on replay lists, and why the replay cannot judge spectrum-based rerankers
+ICE+GL v2 (c36, sandbox, GPU, ~8.5 min per run here) on the 0.520-equivalent replay lists: with VT 0.9388 -> 0.9312,
+without VT 0.9483 -> 0.9417 (13 / 9 answers moved, mostly down). **But the replay is biased against every
+documentation-independent reorder:** inside the answer's same-formula group (median 25 isomers), the list order
+(pipeline + documentation) puts the famous answer first 91% of the time (in-group MRR 0.947), while the simulators
+alone do 0.375 / 0.402 top-1 (MRR 0.541 ICE, 0.560 GLACIER) vs chance 0.177. On hidden answers, which are not famous,
+the documentation order loses most of that 0.947 and the simulators' ~3x-chance signal is what is left.
+VT's neural rerank is the same kind of change, so **its -0.0095 here is not evidence against it on the hidden set.**
+`var_novt` is withdrawn from the push queue (kernel kept). Replay gains are upper bounds for documentation-type
+changes and replay losses are upper bounds for spectrum-type changes.
