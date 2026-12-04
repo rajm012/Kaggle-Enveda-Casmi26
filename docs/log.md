@@ -227,3 +227,22 @@ full PubChem window (+-5 ppm, one row per InChIKey-14; median window 783-3,683).
   members of each window, median 42): documentation 0.15 is near-optimal overall (0.616; 0.25 gives 0.624), PubMed-0
   answers prefer less (0.552 fingerprint-only vs 0.506). A plant-origin prior adds ~+0.02 uniformly
   (z + 0.15 pop + 0.5 plant: 0.636). The remaining lever is modest and belongs in the main list or a final re-rank.
+
+## 2026-12-04: where the class-3 points are (NP panel, answer removed from the pool)
+Scripts: `src/analysis/missing_anatomy.py`, `edit_recover.py`, `editor_sim.py`, `casmi_fp.py` (an exact re-implementation
+of the FPNet candidate fingerprint: correlation 1.0 / max diff 0.0 against the panel's cached scores, so FPNet logits
+score any structure without running downloaded code). Results in `data/val/{missing_anatomy,edit_recover,editor_sim_*}.parquet`.
+- No duplicate-identity slots in the public lists; 10-15% of main lists are shorter than 25.
+- **The 47.7M virtual NP tier contains the true structure for only 2 of 250 Enveda examples** (searched +-3 ppm, InChIKey-14).
+  Its LB gain (+0.003) cannot come from recall on molecules like these.
+- Missed (156) vs recovered (94): 130 of the missed have a pool neighbour at Morgan Tanimoto >= 0.7, and the formula
+  differences are one-step chemistry: -O 20, -CH2 19, positional isomer 19, +CH2 10, +O 7, +C2H4 6, -CH2+O 5, +-hexose 3.
+  The tier has these transformations but not the right positions (InChIKey-14 is connectivity).
+- Site-exhaustive editor from the oracle nearest neighbour: 47/156 missed recovered in one step (median 25-51 competing
+  regio-isomers), 76/156 within two steps (median 340-1400).
+- **Realistic, fingerprint-guided editor** (parents = top-10 pool structures by fp.z at the one-edit masses, every placement
+  of the edit, products ranked by fp.z): missed molecules — answer generated 62% (A+B) / 59% (fold-safe), best product 26% /
+  16%, top-3 39% / 22%; best 3 at slots 2/4/6 = +0.088 / +0.052 MRR on the removed-from-pool scenario (0.361 baseline).
+- **But V66AG's analog channel (already in 0.517) is the same idea with spectral parents**: for 71-78% of the editor's hits
+  the producing parent has library spectra. The complementary part is parents without spectra (COCONUT-only, 22-29% of hits,
+  ~12 of 250 molecules): ~+0.017 on the removed scenario, perhaps +0.005 on the board. Real but small, like every public step.
