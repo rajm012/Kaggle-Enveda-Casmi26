@@ -201,3 +201,21 @@ Scripts: `src/analysis/panel_priors.py`, `panel_robust.py`, `panel_top25.py`, `p
 - **Post-hoc fix on a final list** (only ranks known): -ln(rank) + a*plant + b*np over the top 25. PubChem windows: obscured 0.370 -> 0.395 (0.5/0.5) .. 0.467 (2/2), documented ~unchanged. Public main lists with the answer in the pool: 0.5/0.5 costs <= 0.007, 1/1 costs 0.02-0.03. Obscured answers are still in the pipeline-like top 25 for 87% of molecules.
 - **Mechanism inside the pipeline:** the PubChem channel promotes its best proposal only when S > 6 **and pop >= 5**, so an obscure answer found by the fingerprint model can never reach rank 1; its shortlist ordering also carries 0.15 pop + NP/LOTUS/synonym bonuses.
 - **Variants this suggests:** gentle = 0.520 + final top-25 re-rank 0.5 plant / 0.5 np (low risk); bold = PubChem-channel doc weight 0.15 -> ~0.05, promotion gate without pop >= 5 (higher S instead), plant bonus (needs a patched frozen source + hash). The bold one is also the natural second final pick: decorrelated from the documentation-heavy public crowd.
+
+## 2026-12-04: real held-out natural products — the NP bonus is far too weak in the PubChem channel
+`scripts/obscure_np_eval.py` (sandboxed, laptop GPU, 7.6 min): 240 natural products from the fold-safe FPNet's
+identity-held-out fold (fpnet_fold0 never saw them), 60 per PubMed stratum (0, 1-9, 10-99, 100+), each ranked in its
+full PubChem window (+-5 ppm, one row per InChIKey-14; median window 783-3,683). Analysis: `src/analysis/obscure_priors.py`,
+`obscure_channel.py`; tables in `docs/obscure_priors.txt`, `docs/obscure_channel.txt`.
+- This corrects the panel simulation: real rarely-cited NPs still carry PubChem documentation (median pop 3.0 even
+  with 0 PubMed articles), and a moderate documentation prior still helps them. Dropping documentation is wrong.
+- **The channel's actual prior** S = z + 0.15*(pop + 1.0 np + 0.5 ln(1+LOTUS) + 0.5 syn) gives 0.282 / 0.457 /
+  0.547 / 0.803 by stratum (all 0.522). The NP bonus sits inside the 0.15 multiplier, so it is worth only 0.15 z units:
+  too weak to lift an NP-catalogued answer over thousands of undocumented isomers.
+- **NP bonus of 1.0 in z units** (NP_BONUS 1.0 -> 6.67): 0.607 overall; with plant +1.0 and 0.2 prior: 0.492 / 0.568 /
+  0.608 / 0.848 (all 0.629, **+0.107**), better in every stratum, most for the obscure ones (+0.21 at PubMed 0).
+- Caveat: every answer here is NP-catalogued by construction; a non-NP answer is pushed down by NP decoys (window NP
+  share 2.3%). The hidden set is Enveda natural products. NP_BONUS also enters the `pop >= 5` promotion gate, so the
+  variant opens rank-1 promotion for NP-catalogued PubChem proposals (S > 6 still required).
+- Kernel `kaggle/var_npboost` = 0.520 + NP_BONUS 6.67 (built with `scripts/make_variant.py`, which patches the pinned
+  source and recomputes FROZEN_SHA256 and the packed-cell hash).
