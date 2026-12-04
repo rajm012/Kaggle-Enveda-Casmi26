@@ -299,3 +299,12 @@ lists in the sandbox (`formula_consensus` overlay, c35, scale 1.35):
 - **Plant/NP final re-rank** (`src/analysis/replay_rerank.py`): +0.019 on 0.517 lists (21 up, 2 down; gains only when
   the answer is LOTUS/NP-flagged, break-even at ~36% flagged answers), but only +0.003 on top of the overlay and -0.001
   without VT; larger weights hurt (p1/n1 -0.014). The overlay's LOTUS 'origin' term already carries it: dropped.
+
+## 2026-12-04: PubChem-channel slot ordering for out-of-pool answers (negative)
+The channel inserts its top 5 PubChem-only proposals (order S = z + 0.15 prior) at ranks 2/4/6/8/10 and promotes the
+leader when S > 6 and pop >= 5; the panel files (`results_pubchem_channel.json`, `results_merge_rules.json`) show it was
+tuned on famous answers (truth popularity percentile 0.997; spectrum-only rank median 2 with the A+B model). Test on
+the held-out NP windows with the fold-safe model (`src/analysis/channel_slots.py`), also with the answer's NP/LOTUS
+flags zeroed (= hidden answers in PubChem but in no NP catalogue): mean slot RR, all strata, current S x5 0.220 vs
+S,S,S,z,z 0.214, S,z,S,z,S 0.203, z x5 0.113 (PubMed-0 stratum: 0.086 vs 0.086-0.092). Documentation still orders
+better than the spectrum alone even for undocumented answers, because the fold-safe z is weak (rank-1 ~5%). No change.
