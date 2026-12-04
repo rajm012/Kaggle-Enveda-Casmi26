@@ -219,3 +219,11 @@ full PubChem window (+-5 ppm, one row per InChIKey-14; median window 783-3,683).
   variant opens rank-1 promotion for NP-catalogued PubChem proposals (S > 6 still required).
 - Kernel `kaggle/var_npboost` = 0.520 + NP_BONUS 6.67 (built with `scripts/make_variant.py`, which patches the pinned
   source and recomputes FROZEN_SHA256 and the packed-cell hash).
+- **Correction (gate check):** 99.4% of NP-flagged PubChem rows (panel windows) and 94% of the held-out NP answers are
+  already in the v2 pool, and the PubChem channel skips pool structures. So `var_npboost` only touches the 0.6% of
+  NP-flagged non-pool rows: close to a no-op. **Do not spend a submission on it.** The held-out effect above is real
+  but lives where pool candidates are ordered (main list, z(ranker) + 0.15 pop).
+- Main-list proxy (`src/analysis/obscure_pool.py`, `docs/obscure_pool.txt`; fingerprint score for the ranker, pool
+  members of each window, median 42): documentation 0.15 is near-optimal overall (0.616; 0.25 gives 0.624), PubMed-0
+  answers prefer less (0.552 fingerprint-only vs 0.506). A plant-origin prior adds ~+0.02 uniformly
+  (z + 0.15 pop + 0.5 plant: 0.636). The remaining lever is modest and belongs in the main list or a final re-rank.

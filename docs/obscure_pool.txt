@@ -1,0 +1,22 @@
+226 molecules with the answer in the pool; median pool window 42
+pool window src mix: {'2': 0.808, '1': 0.111, '3': 0.081}
+answer: NP flag 1.00, plant 0.69 | window: NP 0.88, plant 0.39
+                           form  pm 0  pm 1-9  pm 10-99  pm 100+   all
+               fingerprint only 0.552   0.435     0.477    0.575 0.510
+z+0.05pop (main list uses 0.15) 0.532   0.458     0.571    0.710 0.569
+ z+0.1pop (main list uses 0.15) 0.541   0.511     0.594    0.786 0.609
+z+0.15pop (main list uses 0.15) 0.506   0.528     0.599    0.828 0.616
+z+0.25pop (main list uses 0.15) 0.466   0.542     0.615    0.871 0.624
+ z+0.4pop (main list uses 0.15) 0.447   0.526     0.620    0.868 0.616
+        z+0.0pop+0.5plant+0.0np 0.551   0.520     0.514    0.624 0.552
+        z+0.0pop+1.0plant+0.0np 0.551   0.530     0.517    0.636 0.558
+        z+0.0pop+0.5plant+0.5np 0.567   0.520     0.517    0.626 0.557
+        z+0.0pop+1.0plant+1.0np 0.569   0.530     0.528    0.645 0.568
+        z+0.1pop+0.5plant+0.0np 0.548   0.564     0.619    0.803 0.634
+        z+0.1pop+1.0plant+0.0np 0.558   0.573     0.627    0.796 0.639
+        z+0.1pop+0.5plant+0.5np 0.556   0.565     0.619    0.803 0.636
+        z+0.1pop+1.0plant+1.0np 0.570   0.574     0.627    0.796 0.642
+       z+0.15pop+0.5plant+0.0np 0.529   0.555     0.619    0.838 0.636
+       z+0.15pop+1.0plant+0.0np 0.532   0.555     0.629    0.826 0.636
+       z+0.15pop+0.5plant+0.5np 0.537   0.555     0.619    0.838 0.638
+       z+0.15pop+1.0plant+1.0np 0.544   0.556     0.629    0.826 0.639
