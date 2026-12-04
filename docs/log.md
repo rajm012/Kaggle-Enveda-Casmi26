@@ -280,3 +280,22 @@ LB steps credited to these stages may come from runs where they were skipped or 
 skipped, VT lists missing for >5% of molecules, ICE+GL v2 budget below the nominal 1500 s) and replacing the lists of
 hash buckets 0..3k-1 of 10 by 'C': public ~0.520 / 0.36 / 0.21 / 0.05 for k = 0/1/2/3, exactly 0.000 if the cell
 fails. k = 0 doubles as the 0.520 reproduction anchor, so it replaces `repro_0520` in the submission queue.
+
+## 2026-12-04: what to change on top of 0.520 (replay evidence)
+Per-molecule answer ranks (`src/analysis/stage_ranks.py`, tautomer-canonical) and the 0.520 cells applied to the replay
+lists in the sandbox (`formula_consensus` overlay, c35, scale 1.35):
+| lists | MRR |
+|---|---|
+| 0.517 final (VT + tail restore) | 0.8978 |
+| + 0.520 overlay | 0.9425 |
+| pre-VT + overlay (= 0.520 **without VT**) | **0.9483** |
+| VT, no tail restore + overlay (= 0.520 as published) | 0.9388 |
+- **VT overlay costs 0.0095 on 0.520-equivalent lists.** It moved 15 answers, all down (1->2 x2, 2->3 x4, 3->11 x5, ...),
+  and never up: here every answer is in the pool, and its gain domain (answer only in the 47.7M VT tier) held 2/250
+  panel answers. It is also ~805 s locally (~1 h+ on the hidden run), time the guarded stages after it may need.
+  Kernel `kaggle/var_novt` = 0.520 with the VT call replaced by a print (packed cell 33 re-packed, hash updated).
+- **The overlay's +0.045 here vs ~+0.003 on the board:** the replay answers are famous, so documentation priors are
+  ~15x over-rewarded locally. Treat replay gains of documentation-type changes as upper bounds.
+- **Plant/NP final re-rank** (`src/analysis/replay_rerank.py`): +0.019 on 0.517 lists (21 up, 2 down; gains only when
+  the answer is LOTUS/NP-flagged, break-even at ~36% flagged answers), but only +0.003 on top of the overlay and -0.001
+  without VT; larger weights hurt (p1/n1 -0.014). The overlay's LOTUS 'origin' term already carries it: dropped.
