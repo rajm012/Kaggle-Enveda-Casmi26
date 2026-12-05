@@ -351,3 +351,14 @@ hidden answers that are in the list are undocumented (break-even), which the boa
 Caveat: ICEBERG/GLACIER were trained on public (famous) spectra, so their accuracy on obscure molecules is likely
 lower than here. Consistent with the public steps 0.5 -> 0.65 -> 0.75 each adding ~+0.001.
 Kernel `kaggle/var_fuse150` = repro_0523 with FUSE_W_ICE = FUSE_W_GL = 1.5 (one constant changed).
+
+## 2026-12-05: rank-1 unlock (FCLC) settings (`src/analysis/fclc_sim.py`)
+On top of the KEEP1 fusion, same scenarios (engine-1 condition dropped: not simulable for undocumented answers):
+| lam 1.5, rule | famous | undocumented |
+|---|---|---|
+| none | 0.9406 | 0.2866 |
+| FCLC 0.523 gaps, max rank 3 | 0.9406 | 0.2937 |
+| FCLC 0.523 gaps, any rank | 0.9406 | 0.2984 |
+| gaps 0.02 / rel 0.08, max rank 5 | 0.9346 | 0.3101 |
+At 0.523's margins no famous answer is ever swapped out, so the unlock is free there; smaller margins start costing.
+Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUIRE_ENGINE1 False (next submission).
