@@ -319,3 +319,10 @@ the documentation order loses most of that 0.947 and the simulators' ~3x-chance 
 VT's neural rerank is the same kind of change, so **its -0.0095 here is not evidence against it on the hidden set.**
 `var_novt` is withdrawn from the push queue (kernel kept). Replay gains are upper bounds for documentation-type
 changes and replay losses are upper bounds for spectrum-type changes.
+
+## 2026-12-05: submissions
+- `repro_0520` v1 (exact copy of kozykappa 0.520) submitted, ref 59382744.
+- `combo_0517vt_overlay` v1 (0.520 recipe on dennis6886's 0.517 copy with `vt_tail_restore` t=4; replay +0.004 over
+  0.520-equivalent lists, a documentation-type gain so an upper bound) pushed, auto-submits when its run completes.
+- `probe_timing` queued (0.520 + timing cell; score ~0.520 / 0.36 / 0.21 / 0.05 for 0 / 1 / 2 / 3 late stages cut).
+- TPUs: submissions must be CPU or GPU notebooks and the pipeline is CUDA, so TPUs cannot run or speed a submission.
