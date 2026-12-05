@@ -326,3 +326,7 @@ changes and replay losses are upper bounds for spectrum-type changes.
   0.520-equivalent lists, a documentation-type gain so an upper bound) pushed, auto-submits when its run completes.
 - `probe_timing` queued (0.520 + timing cell; score ~0.520 / 0.36 / 0.21 / 0.05 for 0 / 1 / 2 / 3 late stages cut).
 - TPUs: submissions must be CPU or GPU notebooks and the pipeline is CUDA, so TPUs cannot run or speed a submission.
+- **Board shape (2026-12-05):** top 0.575; rank 50 0.530, rank 100 0.525; **1240 teams at >= 0.520** (public notebook
+  copies, identical lists, so identical private scores). A second final pick that differs from 0.520 with ~zero
+  expected delta can only lift us out of that tie (best of 2 picks counts). `var_novt` (154/250 lists reordered on
+  the replay) queued for that role; deadline 2026-12-14.
