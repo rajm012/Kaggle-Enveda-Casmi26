@@ -336,3 +336,18 @@ changes and replay losses are upper bounds for spectrum-type changes.
   and GLACIER both pick the same rank-2/3 isomer with a margin) -> 0.523. Every step adds simulator weight below
   rank 1, the direction the isomer-group analysis predicts for undocumented answers. Exact copy built:
   `kaggle/repro_0523` (not yet submitted). `var_novt` superseded (built on 0.520).
+
+## 2026-12-05: simulator weight below rank 1 (`src/analysis/fuse_sim.py`)
+Re-implemented rerank_multi (z(base) + lam*z(ICE) + lam*z(GLACIER) in same-formula groups of the top 25) on the
+replay's 0.520-equivalent lists with their ICE/GLACIER scores. 'famous' = replay as is; 'undocumented' = the answer
+moved to a random slot of its own isomer group (documentation says nothing about it), 20 seeds:
+| lam (KEEP1) | 0 | 0.5 | 0.75 | 1.0 | 1.5 | 2.0 | 3.0 | 5.0 |
+|---|---|---|---|---|---|---|---|---|
+| famous | 0.9483 | 0.9463 | 0.9450 | 0.9442 | 0.9406 | 0.9383 | 0.9369 | 0.9363 |
+| undocumented | 0.1764 | 0.2333 | 0.2511 | 0.2671 | 0.2866 | 0.2970 | 0.3121 | 0.3286 |
+Without KEEP1 the famous cost is large (0.94 -> 0.81 at lam 5) and the undocumented gain larger (0.47).
+lam 0.75 -> 1.5 costs 0.0044 on famous answers and gains 0.035 on undocumented ones: worth it if more than ~11% of
+hidden answers that are in the list are undocumented (break-even), which the board (0.52 vs replay 0.94) suggests.
+Caveat: ICEBERG/GLACIER were trained on public (famous) spectra, so their accuracy on obscure molecules is likely
+lower than here. Consistent with the public steps 0.5 -> 0.65 -> 0.75 each adding ~+0.001.
+Kernel `kaggle/var_fuse150` = repro_0523 with FUSE_W_ICE = FUSE_W_GL = 1.5 (one constant changed).
