@@ -330,3 +330,9 @@ changes and replay losses are upper bounds for spectrum-type changes.
   copies, identical lists, so identical private scores). A second final pick that differs from 0.520 with ~zero
   expected delta can only lift us out of that tie (best of 2 picks counts). `var_novt` (154/250 lists reordered on
   the replay) queued for that role; deadline 2026-12-14.
+- **Public notebooks moved on (2026-12-05):** best public 0.523 = panyizhouhahaha/casmi26-0-521-fuse75-as355; ~20 at
+  0.522. Lineage from 0.520: AS355 GLACIER input (+[M+Na]+) -> 0.521; KEEP1 (rank 1 locked) + ICE/GL weight
+  0.5 -> 0.65 (+ AGREE_TOWER) -> 0.522; weight 0.75 + FW budget 1500 -> 3000 s + FCLC (swap the leader only when ICE
+  and GLACIER both pick the same rank-2/3 isomer with a margin) -> 0.523. Every step adds simulator weight below
+  rank 1, the direction the isomer-group analysis predicts for undocumented answers. Exact copy built:
+  `kaggle/repro_0523` (not yet submitted). `var_novt` superseded (built on 0.520).
