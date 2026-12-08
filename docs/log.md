@@ -440,3 +440,16 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
   close to the 29 GB limit). New loader streams batches, keeps only usable peaks (mz <= prec+2, top 512, float32) and
   writes the cache incrementally: identical training/val inputs, ~8 GB projected on Kaggle. Kernel v1 (old loader) is
   still queued; v2 is pushed if v1 fails.
+
+## 2026-12-08: attaching the LOTUS dataset changes the 0.531 base itself
+- The 0.531 final layer (packed V66AG cell 14, `_load_pop_prior`) globs `**/candidates_lotus.parquet`. If present it
+  sets `np_map[ik14] = 1` for all 149,983 LOTUS structures (log: "LOTUS Knowledge Base: augmented np_map") and builds
+  a 15 ppm LOTUS fill index used only when a list has < 25 entries ("LOTUS fills 0" in practice). np_map feeds
+  `+ NP_W (0.12) * np` when re-sorting ranks 2-25 (leader protected, NP_PROMO_MARGIN None).
+- sanpier's published 0.531 does not attach that dataset, so the pending submissions form a ladder:
+  `repro-0531` (plain) -> 59540952 (+ LOTUS NP prior on ranks 2-25; our rescue failed closed) -> s531-lotus v2
+  (+ FPNet LOTUS rescue, positions 1-8). Read the three scores as two separate deltas.
+- Rescue design check: it skips LOTUS candidates already in the list and computes the +10 gap among unlisted ones only,
+  same as on the panel, so the panel tuning still applies.
+- New watcher `scripts/lotus_v2_chain.sh`: waits for the v2 push, then the run, and submits only if the log shows
+  `[LOTUS] inputs` and no `FAIL-CLOSED` (user approved submitting v2).
