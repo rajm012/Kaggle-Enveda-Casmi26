@@ -98,6 +98,15 @@ def main():
         r = subprocess.run(cmd, capture_output=True, text=True)
         log((r.stdout + r.stderr)[-3000:])
         log(f'{name}: exit {r.returncode}, {time.time() - t0:.0f}s')
+    ice = I / 'casmi26-attributed-v4g-reproduction-assets/casmi26-iceberg'
+    out = OUT / 'ice.json'
+    if ice.exists() and not out.exists():       # ICEBERG (the 0.531's other re-scorer), same runner input
+        cmd = [sys.executable, str(ice / 'ice_runner.py'), str(ice), str(OUT / 'in.json'), str(out), '--device', 'cuda',
+               '--site', str(W / 'ice_site'), '--bs', '48']
+        log('run ICEBERG')
+        r = subprocess.run(cmd, capture_output=True, text=True)
+        log((r.stdout + r.stderr)[-3000:])
+        log(f'ice: exit {r.returncode}, {time.time() - t0:.0f}s')
 
 
 if __name__ == '__main__':

@@ -28,6 +28,11 @@ def z(v):
 
 
 def fuse(g, gl, lam, keep1):
+    return fuse_multi(g, [(gl, lam)], keep1)
+
+
+def fuse_multi(g, dl, keep1):
+    """rerank_multi: z(base) + sum lam_k z(score_k) over same-formula groups with >= 2 members scored by any one."""
     idx = list(range(len(g)))
     order = idx[:]
     groups = {}
@@ -38,10 +43,12 @@ def fuse(g, gl, lam, keep1):
     for f, ix in groups.items():
         if len(ix) < 2:
             continue
-        v = [gl.get(g.smiles.iloc[i]) for i in ix]
-        if sum(x is not None for x in v) < 2:
+        cols = [([d.get(g.smiles.iloc[i]) for i in ix], lam) for d, lam in dl]
+        if not any(sum(x is not None for x in v) >= 2 for v, _ in cols):
             continue
-        s = z(g.base.iloc[ix].tolist()) + lam * z(v)
+        s = z(g.base.iloc[ix].tolist())
+        for v, lam in cols:
+            s = s + lam * z(v)
         new = [ix[k] for k in sorted(range(len(ix)), key=lambda k: (-s[k], k))]
         for slot, src in zip(ix, new):
             order[slot] = src
@@ -56,9 +63,13 @@ def rr(g, order):
 def main():
     L = pd.read_parquet(D / 'lists.parquet').sort_values(['molecule', 'rank'])
     runs = {p.stem[3:]: json.load(open(p)) for p in sorted(D.glob('gl_*.json')) if not p.name.endswith('meta.json')}
+    if (D / 'ice.json').exists():
+        runs_ing = dict(runs, ice=json.load(open(D / 'ice.json')))
+    else:
+        runs_ing = runs
     print('checkpoints:', list(runs), '| molecules', L.molecule.nunique(), '| truth in top 25', L.groupby('molecule').truth.any().mean().round(3))
     rows = []
-    for name, S in runs.items():
+    for name, S in runs_ing.items():
         ing, base_ing, chance = [], [], []
         fused = {(lam, k1): [] for lam in (0.65, 1.5, 3.0) for k1 in (True, False)}
         b = []
@@ -86,6 +97,23 @@ def main():
         rows.append(row)
         per = np.array(fused[(0.65, True)]) - np.array(b)
         print(f'{name}: lam .65 keep1 up {(per > 0).sum()} down {(per < 0).sum()}')
+    if (D / 'ice.json').exists():
+        ice = json.load(open(D / 'ice.json'))
+        print('\nICEBERG + GLACIER fusion, rank 1 kept (MRR@25 over all molecules; base %.4f):' % np.mean(b))
+        combos = {'ice .65': [('ice', .65)], 'ice .65 + gl .65 (0.531 FUSE_W)': [('ice', .65), ('gl', .65)],
+                  'ice .25 + gl .25': [('ice', .25), ('gl', .25)], 'ice .65 + gl 1.0': [('ice', .65), ('gl', 1.0)],
+                  'ice .65 + gl 1.5': [('ice', .65), ('gl', 1.5)], 'ice .3 + gl 1.5': [('ice', .3), ('gl', 1.5)],
+                  'gl 1.5 alone': [('gl', 1.5)]}
+        res = {}
+        for ck, S in runs.items():
+            for cname, spec in combos.items():
+                vals = []
+                for m, g in L.groupby('molecule', sort=False):
+                    g = g.reset_index(drop=True)
+                    dl = [((ice if k == 'ice' else S).get(m, {}), lam) for k, lam in spec]
+                    vals.append(rr(g, fuse_multi(g, dl, True)))
+                res.setdefault(cname, {})[ck] = np.mean(vals)
+        print(pd.DataFrame(res).T.round(4).to_string())
     out = pd.DataFrame(rows)
     pd.set_option('display.width', 250)
     print(out.round(4).T.to_string())
