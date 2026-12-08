@@ -453,3 +453,9 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
   same as on the panel, so the panel tuning still applies.
 - New watcher `scripts/lotus_v2_chain.sh`: waits for the v2 push, then the run, and submits only if the log shows
   `[LOTUS] inputs` and no `FAIL-CLOSED` (user approved submitting v2).
+
+## 2026-12-08 — T4 x2 queue stall; re-push; combo kernel staged
+- gl-ft v1 and repro-0531 v1 sat QUEUED ~5 h (forum 765862: T4 x2 commits since Dec 5 often never start; a fresh push can start in a minute; queued runs hold a GPU slot and can only be cancelled in the web UI). Cancelled both in the UI; ftgl_chain re-pushes kaggle/gl_ft (streaming loader), push_when_free pushes s531-lotus v2, repro_repush.sh re-pushes repro-0531 after 20 min and submits it on COMPLETE.
+- GPU quota at the time: 10:45 / 30 h this week.
+- Public LB moved: top 0.578, ~20th place 0.546. No public notebook above 0.531 (swx7ppj "...-541" is e160 + nb12 with a multispectrum-adjudication cell that is off / has no score cache).
+- kaggle/s531_combo staged (not pushed): s531-ftgl + LOTUS rescue cell + LOTUS dataset. Candidate final pick if both ftgl and LOTUS v2 beat their anchors.
