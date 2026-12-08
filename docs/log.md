@@ -362,3 +362,56 @@ On top of the KEEP1 fusion, same scenarios (engine-1 condition dropped: not simu
 | gaps 0.02 / rel 0.08, max rank 5 | 0.9346 | 0.3101 |
 At 0.523's margins no famous answer is ever swapped out, so the unlock is free there; smaller margins start costing.
 Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUIRE_ENGINE1 False (next submission).
+
+## 2026-12-05: D2 as a rare-answer reranker (rank-1 locked and unlocked)
+- Rebuilt the held-out rare-NP top-25 evaluation: 240 natural products, 770,184 candidates, fold-safe FPNet bed.
+- Base (fpnet_z + 0.2 chan + plant + NP): MRR 0.6289, top1 119.
+- D2 **rank 1 locked**, ranks 2-25 fused by z(base) + w*z(d2): w=1.5 -> 0.6577; w=3 -> 0.6687; w=5 -> 0.6745.
+- D2 **rank 1 unlocked**: w=2 -> 0.7141/top1 141; w=3 -> 0.7289/top1 145; w=5 -> 0.7377/top1 148.
+- On the famous replay (250 molecules, base 0.8875), rank-1 lock is flat at w<=0.5 and costs only 0.004 at w=3;
+  unlocked costs 0.003 at w=2 and 0.005 at w=3. The rare-NP gain is much larger, so the second final pick should be bold.
+- No outside-candidate rescue was needed: all rare-NP truths were already inside the base top 25. The gain is ordering.
+- Built two exact-0.530 + final-D2 kernels: `casmi26-d2-lock-v1` (lock, w=1.5) and `casmi26-d2-bold-v1` (unlock, w=3.0).
+  The final cell is fail-closed, uses `ahmedberatozer/casmi26-dreamsfp-d2`, and leaves `submission.csv` untouched on any error.
+- Kaggle allows only two batch GPU sessions. Lock plus apex were pushed; a detached watcher pushes bold and submits both
+  when slots free (`kaggle/d2_watch.log`, pid in `/tmp/watch_d2.pid`).
+
+## 2026-12-06: competitor intel + UltraMS frozen-encoder probe
+- **Public LB is ~125 molecules (31%).** At that size a rank-2→rank-1 move is worth 0.004, and the SE of mean MRR is ~0.04.
+  The 0.575 leaders have 272–397 submissions; the 0.520 block is 1,240 identical notebook copies. Treat 0.575 vs 0.520
+  as ~1 SE, not a solved gap. Final picks should be CV-robust and *diverse*, not public-optimal.
+- **Class 3 is not the win path.** Public CV for class 3 is 0.0043; rule-based biotransformation of spectral analogs
+  (65 rules, ≤2 steps, truth removed from pool) recovers 46% of truths but yields only +0.004–0.010 MRR. Do not spend more there.
+- **What the field actually uses** (from mandatory disclosure threads): DreaMS, MIST, ICEBERG/GLACIER (MassSpecGym weights),
+  UltraMS, FRIGID, DiffMS/DualLGD, CFM-ID 4; libraries ISDB 5.0/LOTUS, MassBank, GNPS, COCONUT, PubChem. No top-3 team has
+  public code; nobody disclosed a structural trick. SpectraAI (7 submissions, 0.539) includes the UltraMS author.
+- **In-house encoders are dead on the real bottleneck.** CLR v1 (0.80 top-1 on its own 17-way hard-negative val) scores
+  0.0135 MRR on the 240-molecule rare-NP panel; fp14/fp10k PeakTransformers score 0.009–0.015. D2 scores 0.6085 alone and
+  0.729 fused. Root cause is not fp layout (verified 4263-bit agreement in definition) or intensity scaling (sqrt retest flat);
+  the from-scratch encoders simply do not transfer. Do not integrate them.
+- **New probe: frozen UltraMS → 10,226-bit fp head** (`ultrams_head.py`, weights `ultrams_model.pt`, Apache-2.0).
+  UltraMS runs at ~425 spectra/s on the 5080. Pipeline: embed 776,901 train spectra (≤3/struct, sqrt intensities squared back
+  to raw), train a 1024→2048→10226 BCE head identity-disjoint, score the 770,184 panel candidates, fuse with base+D2.
+  Scheduled task `casmi_ultrams`; log `C:\Users\GPU2\casmi26\ultrams_full.log`. Smoke run (3k structs) end-to-end in 50 s,
+  panel 0.003 (undertrained, as expected). Full-run verdict pending.
+
+## 2026-12-07: multi-spectrum fusion + full-PubChem coverage audit (GPU box)
+- **Multi-spectrum fusion is negative.** Per-spectrum fpnet (fold0) on the 240-molecule rare-NP panel, 2,304 spectra,
+  770k candidates. Mean 0.2558 raw / 0.6411 with priors is the best aggregator; hybrid top-3 0.6340, max 0.6296,
+  logsumexp 0.618-0.629, product 0.6062, merged spectrum 0.2299, RRF 0.5623. No nonlinear joint fusion adds over mean.
+- **Coverage audit.** The kernel's `casmi26-v2-pool` is only **710,701** structures. COCONUT 436,389 -> 390,918 (89.6%)
+  covered. Rare-NP panel: 226/240 truths (94.2%) in the pool; **14/240 (5.8%) are absent**. All 250 panel-benchmark
+  truths have `pool_row >= 0` in the full PubChem tier, so those 14 are recoverable by coverage expansion, not class 3.
+- **Full PubChem tier on the box** (`pubchem_tier__pc_*`): 105,875,489 structures, mass-sorted 150-1250 Da, 5.5 GB SMILES
+  + 0.85 GB offsets + 0.85 GB masses. 10-ppm window non-empty for 97.5% of sampled COCONUT NPs; identity match >= 80%
+  (lower bound, windows were subsampled).
+- Implication: a mass-window rescue stage using the full PubChem tier can recover up to +0.058 MRR on the panel
+  (realistic +0.01-0.03), at the cost of attaching a ~5-7 GB index and fingerprinting ~4M window candidates at inference.
+
+## 2026-12-07: LOTUS rescue gate tuned on the corrected panel
+- The initial 10 ppm / margin 10 / top-4 rule gave MRR `0.594751` (7 rescued, 9 false insertions). A 3 ppm window
+  plus a `+10` top1-vs-top2 candidate gap gives **MRR `0.601725` (+0.022470), 9 rescued, 0 lost**.
+- Final gate: per-spectrum median FPNet score, 3 ppm LOTUS window, one insertion, must beat the 25th slot by `+2`,
+  must lead the next LOTUS candidate by `+10`, and may enter positions 1-8. The 3 ppm window still contains every
+  recoverable truth (max recoverable mass error 4.11 ppm); the two mass-inconsistent LOTUS truths remain unrecoverable.
+- Kernel `oppenheimer6th/casmi26-repro-0525-lotus` rebuilt with these parameters and remains fail-closed.
