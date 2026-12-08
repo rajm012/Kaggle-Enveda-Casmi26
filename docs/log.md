@@ -496,3 +496,49 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   commit dry run on the 12 visible molecules: arm b eligible 5 / fired 5 with the guard open. Unvalidated: needs an LB slot.
 - Molecule-2 (other session): full-PubChem mass-window rescue fails on the rare-NP 240 panel (real pool membership);
   remaining misses are a ranking problem, not coverage. Not wired.
+
+### 2026-12-08 (Molecule-2): leak-free Enveda-180 panel; adding fold-safe folds 1-4 to the FPNet bank helps (+0.016)
+- **Why D2 failed on the board:** D2 lock scored 0.491 and unlock 0.385, against the anchor's 0.508, although the rare-NP panel predicted +0.03 / +0.10. The panel's answers come from the competition train set, and a model trained on all of train has likely seen them. **Rule: the rare-NP panel can judge fold-safe models only.**
+- **New panel** (`scripts/e180_panel_eval.py`, sandboxed, laptop GPU, 27 min; mounts in `kaggle/e180_panel`, never pushed; output `data/eval_e180/e180_eval/`):
+  - 391 enveda-180 structures (aryanawasthiteykik/casmi26-e180-not-in-train: Enveda timsTOF, 0 in train, 0 in the v2 pool), with [M+H]+ spectra merged (up to 8 per structure);
+  - each ranked in its full ±5 ppm PubChem window (median 6,923 rows);
+  - scored by 9 FPNets: fold-safe folds 0-4, A and B (v3, the bank behind the 0.531 UNIQ evidence and the analog features), full1 and v4b (byte-identical in effect to A).
+  - These are library compounds, not NPs, so the panel judges spectrum models only.
+- **Results** (`src/analysis/e180_models.py` → `data/val/e180_models.csv`), MRR@25:
+
+  | scorer | MRR@25 | change vs A+B+f0 (95% CI) |
+  |---|---|---|
+  | single fold-safe folds | 0.34-0.36 | |
+  | single full-train: A / B / full1 | 0.446 / 0.465 / 0.471 | |
+  | A+B (mean logits) | 0.492 | |
+  | **A+B+fold0** (the 0.531 UNIQ ModelBank) | **0.495** | reference |
+  | **A+B+folds0-4** (equal-weight mean of logits) | **0.511** | **+0.016 [+0.005, +0.028]**; top-1 0.356 → 0.366 |
+  | all 9 | 0.509 | |
+
+  - Fold weights 0.5 / 1.0 / 1.5 give 0.504 / 0.511 / 0.504.
+  - z-mean averaging is worse than the raw logit mean.
+- **Candidate change for the 0.531 lineage:** the UNIQ fp-evidence subprocess builds `ModelBank(A, B, fold0)`; add `fpnet_fold1-4.pt`, which are already in the attached fold-safe dataset. Cost: 4 more FPNet passes over 400 molecules, which takes seconds.
+  - **Caveat:** the 7-model mean has about half the score scale (window sd ratio 0.48). Any absolute threshold downstream must be rescaled (multiply by ~2.08) or checked first.
+  - Leave the analog channel's `ab` / `f0` features alone: its LightGBM ranker was trained on them.
+  - Expected board effect is small, since UNIQ is one stage among many. It is a fold-safe, leak-free gain, not tuned on famous molecules.
+- **For the GPU box tomorrow:** score D2, UltraMS and the gl-ft checkpoint on this panel before spending submissions on them.
+
+### 2026-12-08 (Molecule-2): e180 follow-ups for Molecule-1: UNIQ bank (no effect) and the GLACIER isomer bed (stock baseline)
+- **UNIQ duplicate claimants** (`src/analysis/e180_uniq.py`). Natural pairs: molecule a's true structure is also in molecule b's ±5 ppm window. That gives 304 pairs with 129 owners.
+  - The 3-model and 7-model banks both give the structure to the right claimant 96.4% of the time (window z), with **0 disagreements**.
+  - Only 6 pairs have the structure in both top-25 lists.
+  - Verdict: the folds-1-4 bank does nothing for UNIQ. Drop it.
+- **GLACIER bed:**
+  - Code: `scripts/e180_glacier_eval.py` (sandbox, mounts `kaggle/e180_glacier`, needs `data/eval_e180/ice_site` copied from the replay's wheel site) and `src/analysis/e180_glacier.py`.
+  - Lists = the top 25 by the A+B+fold0 bank, 391 molecules, truth in the top 25 for 84%.
+  - Scoring: gl_runner exactly as in the pipeline, with QTOF token and summed-CE 20/40/60 because e180 has no CE. The stock checkpoint takes 173 s on the laptop GPU.
+  - **Stock GLACIER, truth inside its same-formula group** (329 groups): in-group MRR 0.731, against 0.601 for the FPNet base and 0.178 for chance.
+  - **Fusion** z(base)+λ·z(gl) with rank 1 kept: λ 0.65 → 0.537 (base 0.495; 101 up / 6 down); λ 1.5 → 0.550. With rank 1 open: 0.589 / 0.647.
+  - Caveat: stock GLACIER was trained on MassSpecGym, which may share drug-like structures with e180, so its numbers here can be inflated. gl-ft adds only competition-train data, and none of that is e180. **If ft ≥ stock here, that is conservative evidence for ft.**
+  - Base here is FPNet only, so the "open" gains do not transfer to the 0.531, whose rank 1 is much stronger. The board prefers KEEP1.
+  - **Fine-tuned check:** put the checkpoint at `data/eval_e180/gl_ckpt/<name>.pt`, rerun the same sandbox command (stock is cached; ~3 min), then run `python -m src.analysis.e180_glacier`.
+
+## 2026-12-08 19:05 UTC — 59540952 scored 0.531 (our best; was 0.520)
+- = sanpier 0.531 + LOTUS dataset attached (base NP prior on, rescue fail-closed). Same as the public 0.531, so the
+  NP-prior augmentation is neutral on the public board at 3-decimal resolution, and our account reproduces 0.531 under
+  the hidden rerun (no runtime-guard loss like apex 0.508). Pending: repro-0531 (plain), LOTUS v2 (rescue live).
