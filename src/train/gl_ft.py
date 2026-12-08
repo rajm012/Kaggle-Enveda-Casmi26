@@ -34,6 +34,7 @@ ap.add_argument('--val-mols', type=int, default=300)
 ap.add_argument('--eval-every', type=int, default=1000)
 ap.add_argument('--seed', type=int, default=0)
 ap.add_argument('--prep-only', action='store_true')
+ap.add_argument('--max-hours', type=float, default=1e9, help='stop training after this many hours (final eval + save)')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
 random.seed(a.seed)
@@ -227,7 +228,8 @@ for p in model.parameters():
     p.requires_grad_(True)
 step, t0 = 0, time.time()
 run = {'loss': [], 'spec': [], 'contr': []}
-while step < a.steps:
+T_START = time.time()
+while step < a.steps and (time.time() - T_START) < a.max_hours * 3600:
     idx = np.random.randint(0, len(tr), a.bs * 3)
     tg, dc, nd = [], [], []
     for i in idx:
@@ -297,4 +299,13 @@ while step < a.steps:
             best = mrr
             torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_timstof.pt'))
             log(stage='best', step=step, mrr=mrr)
-log(stage='done', best=best, base=base_mrr)
+if step % a.eval_every != 0 and step != a.steps:
+    mrr, top1, _ = evaluate()
+    log(stage='eval', step=step, mrr=mrr, top1=top1, base=base_mrr)
+    sd = {k: v.detach().cpu() for k, v in model.state_dict().items()}
+    torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, f'glacier_step{step}.pt'))
+    if mrr > best:
+        best = mrr
+        torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_timstof.pt'))
+        log(stage='best', step=step, mrr=mrr)
+log(stage='done', best=best, base=base_mrr, steps=step)

@@ -1,0 +1,19 @@
+{
+ "id": "oppenheimer6th/casmi26-gl-ft",
+ "title": "casmi26-gl-ft",
+ "code_file": "casmi26-gl-ft.py",
+ "language": "python",
+ "kernel_type": "script",
+ "is_private": true,
+ "enable_gpu": true,
+ "enable_tpu": false,
+ "enable_internet": true,
+ "dataset_sources": [
+  "ahmedberatozer/casmi26-glacier"
+ ],
+ "competition_sources": [
+  "enveda-CASMI26-molecule-id-mass-spectra"
+ ],
+ "kernel_sources": [],
+ "model_sources": []
+}
