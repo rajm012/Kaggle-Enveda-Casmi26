@@ -429,3 +429,14 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
   score ~-90, `CCO` ~0). Push queued behind the 2-GPU-session limit.
 - The apex-530 copy scored 0.508 vs the author's 0.530. That notebook has many runtime guards (TIME_GUARD_HOURS 7.5,
   per-stage budgets), so the hidden-set score depends on run speed; the commit run itself showed no errors.
+
+## 2026-12-08: GLACIER fine-tuner smoke-tested (bwrap sandbox, laptop GPU)
+- `src/train/gl_ft.py` runs end to end: 200 steps, loss 0.554 -> 0.498 (contrastive 0.175 -> 0.126), val MRR
+  0.976 -> 0.983 on a small subset. ~0.3 s/step at bs 8, so the Kaggle 20k-step run is ~2 h, not 9.5.
+- Saved checkpoints load through `gl_runner.load_model(..., ckpt)` with strict=True (the path the s531_ftgl hook uses).
+- Stock GLACIER val on the 33% timsTOF subset (250 identity-held-out structures vs <=9 same-formula decoys): MRR 0.9595,
+  top-1 0.928. High: structure overlap with MassSpecGym pretraining likely; it is a sanity metric, not an LB proxy.
+- Memory: the original loader peaked at 5.6 GB per 200k spectra (Kaggle full ~600k -> ~25 GB with the arrow copy,
+  close to the 29 GB limit). New loader streams batches, keeps only usable peaks (mz <= prec+2, top 512, float32) and
+  writes the cache incrementally: identical training/val inputs, ~8 GB projected on Kaggle. Kernel v1 (old loader) is
+  still queued; v2 is pushed if v1 fails.

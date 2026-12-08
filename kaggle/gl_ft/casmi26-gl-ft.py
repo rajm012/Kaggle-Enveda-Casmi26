@@ -79,13 +79,42 @@ cache = os.path.join(a.out, 'tims.parquet')
 if os.path.exists(cache):
     df = pd.read_parquet(cache)
 else:
-    t = ds.dataset(a.train).to_table(columns=cols, filter=(ds.field('instrument_type') == 'timsTOF')
-                                     & ds.field('adduct').isin(list(G.COV))).to_pandas()
-    t['ce'] = [float(np.mean(v)) if v is not None and len(v) else np.nan for v in t.collision_energy_ev]
-    t['ceb'] = [G.ce_bucket(c) for c in t.ce]
-    t = t[np.isfinite(t.ceb)].drop(columns=['collision_energy_ev'])
-    df = t.reset_index(drop=True)
-    df.to_parquet(cache)
+    # Stream by fragment/batch so the full timsTOF set (~600k spectra) never sits in RAM as float64 + arrow at once.
+    # Peaks are trimmed to what any consumer can use: mz <= prec + 2 and the 512 most intense (prep_spectrum keeps
+    # 512, target() 128, both after the same mz <= prec + 2 cut), kept in mz order, float32.
+    def _trim(mz, it, prec):
+        mz = np.asarray(mz, np.float64)
+        it = np.asarray(it, np.float64)
+        k = (mz <= prec + 2.0) & (mz > 0)
+        mz, it = mz[k], it[k]
+        if len(mz) > 512:
+            o = np.sort(np.argsort(it, kind='stable')[len(it) - 512:])
+            mz, it = mz[o], it[o]
+        return mz.astype(np.float32), it.astype(np.float32)
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    wr = None
+    flt = (ds.field('instrument_type') == 'timsTOF') & ds.field('adduct').isin(list(G.COV))
+    for rb in ds.dataset(a.train).to_batches(columns=cols, filter=flt, batch_size=20000):
+        t = rb.to_pandas()
+        if not len(t):
+            continue
+        t['ce'] = [float(np.mean(v)) if v is not None and len(v) else np.nan for v in t.collision_energy_ev]
+        t['ceb'] = [G.ce_bucket(c) for c in t.ce]
+        t = t[np.isfinite(t.ceb)].drop(columns=['collision_energy_ev'])
+        tr_ = [_trim(m, i, p) for m, i, p in zip(t.ms2_mzs, t.ms2_normalized_intensities, t.precursor_mz)]
+        t['ms2_mzs'] = [x[0] for x in tr_]
+        t['ms2_normalized_intensities'] = [x[1] for x in tr_]
+        tb = pa.Table.from_pandas(t.reset_index(drop=True), preserve_index=False)
+        if wr is None:
+            schema = tb.schema
+            wr = pq.ParquetWriter(cache + '.tmp', schema)
+        wr.write_table(tb.cast(schema))
+        del t, tb, tr_
+    wr.close()
+    os.replace(cache + '.tmp', cache)
+    df = pd.read_parquet(cache)
 # all train structures (any instrument) as the decoy pool, by formula
 pool_cache = os.path.join(a.out, 'pool.parquet')
 if os.path.exists(pool_cache):
