@@ -562,3 +562,51 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   0.522 authors kept the lock for LB reasons. Conservative route: C2 arm 'b' (swap only with 4/4 neural agreement +
   fused margin > 0, cap 15) = staged kaggle/s531_ftgl_b.
 - Molecule-2 independent re-run + paired bootstrap over the 329 groups: in-group ft - stock = +0.069, 95% CI [+0.038, +0.101], 86 groups up / 44 down.
+
+### 2026-12-09 (Molecule-2): e160 fusion and C2 arm b on the leak-free e180 panel
+- **Setup:** `scripts/e180_e160_eval.py` (bwrap, mounts in `kaggle/e180_e160`) exec's the 0.531's decoded e160 cell on the e180 top-25 lists, with IS_RERUN=True, LIB_MAX={}, and test.parquet built from e180 [M+H]+ (CE guessed as [20,40,60]). It runs twice, stock and ft GLACIER (8 + 11 min).
+  - All 391 lists were scored by V10 (2 seeds), V9, CP, V11 (2 seeds), ICE and GL. Rank 1 never moved (KEEP1).
+  - jnliang v10/v9/v7-crossphys/v11/v7-xinst were downloaded (user OK) to `data/external/jnliang__*`.
+- **ICEBERG alone** (`scripts/e180_glacier_eval.py`, 634 s), same-formula in-group MRR: ICE 0.703, stock GL 0.731, ft GL 0.800.
+- **Weights grid** (`src/analysis/e180_e160.py`, step 6 re-implemented). The re-implementation reproduces the cell's own output (0.5337 vs 0.5339 stock), so the grid is faithful.
+  - Δ vs current, 95% CI, stock / ft:
+
+    | arm | change vs current: stock / ft |
+    |---|---|
+    | neural scorers only, no ICE/GL | −0.018 / −0.019 |
+    | ICE/GL only | −0.021 / −0.022 |
+    | **GL .25 → .75** | **+0.012 [.007,.016] / +0.016 [.011,.021]** |
+    | **GL 1.0** | **+0.016 / +0.020 [.015,.026]** |
+    | all weights ×2 | +0.021 / +0.022 |
+    | GL .75, all ×2 | +0.023 / +0.025 |
+
+  - Every member adds. GL is the best single member and is under-weighted relative to the others: the ft weight should go up most.
+  - Caveat: the "×2" arms only say the fusion should beat a weak rank prior. Here the base is FPNet only; the 0.531's real order is much stronger, so the scale gain will not transfer. The composition result (GL weight up) is the transferable one.
+- **Arm b** (challenger with V10, V9, CP and V11 all above the leader; fused margin > 0; top 15 by fused margin):
+
+  | | stock GL | ft GL |
+  |---|---|---|
+  | lists fired | 171 / 391 | 173 / 391 |
+  | challenger is the truth | 57% | 57% |
+  | leader was the truth | 1.2% | 1.2% |
+  | **top 15: right / wrong / neither** | **9 / 0 / 6** | **9 / 0 / 6** |
+  | top 15, MRR change | +0.0128 | +0.0130 |
+
+  - Conditional rates: when the leader is right (139 lists) the rule fires on 2 (1.4%), and neither is in the top 15. When the truth sits below as a same-formula isomer of the leader (183 lists) it fires correctly on 53%.
+  - Caveats: e180 leaders are FPNet-only (top-1 36%), and the compounds are drug-like, not NPs. The low false-fire rate on correct leaders (1.4%) is what should transfer; hidden lists have more correct leaders, so expect fewer good fires, not more bad ones.
+- **Correction (same day, Molecule-1's composition check, `src/analysis/e180_e160_comp.py`).** The GL-up gain above is **scale, not composition**. With the weights summed to 1.0 (ft GL, KEEP1), Δ vs current:
+  - B (GL .75 renormalised): +0.0006 [−0.0006, +0.0020], 7 up / 6 down;
+  - C (GL 1.0 renormalised): +0.0007 [−0.0005, +0.0022], 8 up / 7 down;
+  - D (ICE .20, GL .40): +0.0001.
+
+  The unnormalised GL .75 (weight sum 1.5) gives +0.016, 45 up / 1 down. 44 of those 45 are lists where the neural scorers already rank the truth at least as well as GL; GL ranks it better than the neural scorers in only 14 lists.
+  - So on e180 the gain is "more rescorer weight against a weak FPNet base". That says nothing about the 0.531's much stronger order.
+  - **Withdrawn: "the GL-weight result is the transferable one."** No composition change has evidence here. A GL-weight variant would test the scale question on the board, where the public steps 0.5 → 0.65 → 0.75 each gave about +0.001.
+
+## 2026-12-09 — e180: GL-weight gain is scale, not composition (variant dropped)
+- Molecule-2, ft GL, KEEP1, weights summing to 1.0, paired bootstrap on 391 lists: GL .75 renormalised +0.0006
+  [-0.0006, +0.0020], GL 1.0 renormalised +0.0007 [-0.0005, +0.0022], ICE .20/GL .40 +0.0001. Unnormalised GL .75
+  (sum 1.5) +0.016 comes from more total rescorer weight against e180's weak FPNet base (44 of 45 up-lists are ones where
+  the neural sum, not GL, ranks the truth better). e180 cannot tell whether more rescorer weight helps the stronger
+  0.531 order, so no GL-weight variant. scripts/make_glw_variant.py kept for reference.
+- Arm b evidence unaffected (top 15: 9 right / 0 wrong; fires on 1.4% of right leaders).
