@@ -415,3 +415,17 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
   must lead the next LOTUS candidate by `+10`, and may enter positions 1-8. The 3 ppm window still contains every
   recoverable truth (max recoverable mass error 4.11 ppm); the two mass-inconsistent LOTUS truths remain unrecoverable.
 - Kernel `oppenheimer6th/casmi26-repro-0525-lotus` rebuilt with these parameters and remains fail-closed.
+
+## 2026-12-08: LOTUS rescue never ran on Kaggle (two bugs), fixed in s531_lotus v2
+- Kaggle now mounts inputs at `/kaggle/input/datasets/<owner>/<slug>` and `/kaggle/input/competitions/<slug>`. The
+  LOTUS cell hard-coded the old flat paths (`/kaggle/input/casmi26-fold-safe-fpnet/...`), so the s531-lotus commit
+  run printed `[LOTUS] FAIL-CLOSED`. Our local sandbox (`run_public_nb.sh`) mounts datasets flat, which hid it.
+  **Any cell we add must locate inputs with rglob.**
+- Second bug behind it: `chem.neutral_mass` takes arrays; the cell passed scalars (`len() of unsized object` on all
+  400 molecules). The earlier `repro-0525-lotus` kernel had the same bug, so the +0.022 panel number was never tested on LB.
+- Submission 59540952 ("0.531 + LOTUS") is therefore **plain sanpier 0.531 on our account**: it is the anchor.
+- v2 (`kaggle/s531_lotus`, source `kaggle/repro_0525/rescue_lotus.py`) dry-run in bwrap with the real Kaggle layout:
+  inputs found, 0 errors over 400 molecules (no insertions against a dummy `CCO` list, as expected: real candidates
+  score ~-90, `CCO` ~0). Push queued behind the 2-GPU-session limit.
+- The apex-530 copy scored 0.508 vs the author's 0.530. That notebook has many runtime guards (TIME_GUARD_HOURS 7.5,
+  per-stage budgets), so the hidden-set score depends on run speed; the commit run itself showed no errors.

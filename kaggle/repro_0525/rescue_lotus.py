@@ -17,14 +17,28 @@ RDLogger.DisableLog('rdApp.*')
 
 WORK = Path('/kaggle/working')
 SUB = WORK / 'submission.csv'
-TEST = Path('/kaggle/input/enveda-CASMI26-molecule-id-mass-spectra/test.parquet')
-FS = Path('/kaggle/input/casmi26-fold-safe-fpnet')
-LOT = Path('/kaggle/input/casmi26-lotus-candidates/candidates_lotus.parquet')
+_INP = Path('/kaggle/input')
+
+
+def _locate(name, prefer):
+    # Kaggle mounts inputs as /kaggle/input/{datasets/<owner>,competitions}/<slug>/...; search instead of assuming.
+    hits = [p for p in _INP.rglob(name) if p.is_file()]
+    if not hits:
+        raise FileNotFoundError(name)
+    return sorted(hits, key=lambda p: (prefer not in str(p), len(str(p))))[0]
+
+
 PPM = 3.0
 MARGIN = 2.0
 GAP = 10.0
 MAX_POS = 7
 MAX_CAND = 30000
+try:
+    import psutil as _ps
+    _T_START = float(globals().get('NB_T0') or _ps.Process().create_time())
+except Exception:
+    _T_START = time.time()
+DEADLINE = _T_START + 8.55 * 3600   # hard stop well inside the 9 h limit
 
 
 def merge_pairs(pairs, tol=0.005, max_peaks=160):
@@ -74,6 +88,11 @@ def parse_ce(value):
 
 
 def run():
+    TEST = _locate('test.parquet', 'mass-spectra')
+    FS = _locate('fpnet_fold0.pt', 'fold-safe-fpnet').parent
+    LOT = _locate('candidates_lotus.parquet', 'lotus-candidates')
+    assert (FS / 'fp_bits.npy').is_file(), FS
+    print('[LOTUS] inputs', TEST, FS, LOT, flush=True)
     code = Path('/kaggle/input/casmi26-attributed-v4g-reproduction-assets/casmi26-v3-models/code')
     if not (code / 'casmi/fpnet.py').is_file():
         code = next(Path('/kaggle/input').rglob('casmi26-v3-models/code'))
@@ -106,6 +125,9 @@ def run():
     out = sub.copy()
     groups = {str(k): g for k, g in query.groupby('molecule_id', sort=False)}
     for i, (mid, raw) in enumerate(zip(sub.molecule_id, out[col])):
+        if time.time() > DEADLINE:
+            audit['timeout_at'] = i
+            break
         sep = ';' if ';' in raw else ' '
         cands = [s for s in raw.split(sep) if s]
         if not cands:
@@ -125,7 +147,7 @@ def run():
                 items.append(dict(mz=mz, it=it, prec=float(row.precursor_mz), adduct_ix=ad,
                                   ce=0.0 if np.isnan(ce) else ce, ce_known=0.0 if np.isnan(ce) else 1.0,
                                   n_merged=1, mode=1.0 if str(row.ionization_mode).lower().startswith('pos') else -1.0))
-                neutral.append(float(chem.neutral_mass(row.precursor_mz, str(row.adduct))))
+                neutral.append(float(chem.neutral_mass([float(row.precursor_mz)], [str(row.adduct)])[0]))
             for pos, gg in group.groupby(group.ionization_mode.astype(str).str.lower().str.startswith('pos'), sort=False):
                 if len(gg) < 2:
                     continue
@@ -140,7 +162,7 @@ def run():
                                   adduct_ix=chem.adduct_index(adstr), ce=float(np.mean(ces)) if ces else 0.0,
                                   ce_known=1.0 if ces else 0.0, n_merged=min(len(gg), 8),
                                   mode=1.0 if bool(pos) else -1.0))
-                neutral.append(float(chem.neutral_mass(np.median(gg.precursor_mz), adstr)))
+                neutral.append(float(chem.neutral_mass([float(np.median(gg.precursor_mz))], [adstr])[0]))
             neutral = np.asarray([x for x in neutral if np.isfinite(x)], np.float64)
             if not items or not len(neutral):
                 audit['skipped'] += 1
@@ -209,8 +231,10 @@ def run():
 
 
 try:
-    if SUB.is_file():
+    if SUB.is_file() and time.time() < DEADLINE - 600:
         run()
+    elif SUB.is_file():
+        print('[LOTUS] skipped: time budget')
     else:
         print('[LOTUS] skipped: no submission.csv')
 except Exception:
