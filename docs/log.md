@@ -561,3 +561,4 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   than the 0.531 leader, which has library/ensemble evidence), so the "open" numbers overstate the LB effect; the
   0.522 authors kept the lock for LB reasons. Conservative route: C2 arm 'b' (swap only with 4/4 neural agreement +
   fused margin > 0, cap 15) = staged kaggle/s531_ftgl_b.
+- Molecule-2 independent re-run + paired bootstrap over the 329 groups: in-group ft - stock = +0.069, 95% CI [+0.038, +0.101], 86 groups up / 44 down.
