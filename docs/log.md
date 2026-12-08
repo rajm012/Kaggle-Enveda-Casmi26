@@ -542,3 +542,22 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 - = sanpier 0.531 + LOTUS dataset attached (base NP prior on, rescue fail-closed). Same as the public 0.531, so the
   NP-prior augmentation is neutral on the public board at 3-decimal resolution, and our account reproduces 0.531 under
   the hidden rerun (no runtime-guard loss like apex 0.508). Pending: repro-0531 (plain), LOTUS v2 (rescue live).
+
+## 2026-12-09 — gl-ft done; fine-tuned GLACIER on the leak-free e180 bed (Molecule-2's panel)
+- Kaggle gl-ft v2: 20k steps in ~3.7 h, held-out val MRR 0.968 -> 0.987 (identity-disjoint, same-formula decoys).
+  Checkpoint -> private dataset oppenheimer6th/casmi26-glacier-timstof; s531-ftgl v1 pushed by ftgl_chain.
+- e180 (391 Enveda timsTOF structures not in train, top 25 from the A+B+f0 FPNet bank, truth in top 25 84%), gl_runner in bwrap:
+
+| | stock | fine-tuned |
+|---|---|---|
+| in-group MRR (329 same-formula groups) | 0.731 | **0.800** |
+| fused lam .65, KEEP1 (= 0.531 e160) | 0.5368 | 0.5384 |
+| fused lam 1.5, KEEP1 | 0.5504 | 0.5594 |
+| fused lam .65, rank 1 open | 0.5888 | 0.6068 |
+| fused lam 1.5, rank 1 open | 0.6465 | 0.6690 |
+
+  (FPNet base 0.495.) The fine-tune generalises to unseen timsTOF structures (+0.07 in-group), but with rank 1 locked
+  the pipeline gains only ~+0.002; the value is in letting GLACIER move rank 1. e180's base is FPNet-only (weaker
+  than the 0.531 leader, which has library/ensemble evidence), so the "open" numbers overstate the LB effect; the
+  0.522 authors kept the lock for LB reasons. Conservative route: C2 arm 'b' (swap only with 4/4 neural agreement +
+  fused margin > 0, cap 15) = staged kaggle/s531_ftgl_b.
