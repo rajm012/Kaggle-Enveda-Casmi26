@@ -459,3 +459,40 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
 - GPU quota at the time: 10:45 / 30 h this week.
 - Public LB moved: top 0.578, ~20th place 0.546. No public notebook above 0.531 (swx7ppj "...-541" is e160 + nb12 with a multispectrum-adjudication cell that is off / has no score cache).
 - kaggle/s531_combo staged (not pushed): s531-ftgl + LOTUS rescue cell + LOTUS dataset. Candidate final pick if both ftgl and LOTUS v2 beat their anchors.
+
+## 2026-12-08 (Molecule-2): documentation-free PubChem-window rescue — not validated, do not ship yet
+Script: `src/analysis/pubchem_rescue_sim.py` (our code only; CPU, ~7 min). NP panel benchmark (250 Enveda examples, 3
+scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseline and rescue alike.
+- Baseline = main list + the pipeline's PubChem merge (z + 0.25 pop, slots 4/8/.., promote if S > 6 and pop >= 5, no
+  insertion at lib_max >= 0.9) + an emulated LOTUS rescue (3 ppm, beat slot 25 by 2, lead by 10, positions 1-8).
+  Not-in-pool MRR: famous 0.663, obscured (truth documentation set to window median) 0.417 (0.382 without LOTUS).
+- Rescue = after that, insert the best unlisted, non-pool PubChem candidate by z(fpnet) + w_np * NP membership at
+  position 2 if score >= T and it leads the next by >= G (5 ppm). Best robust setting (w_np 1.5, T 3, G 0.5): obscured
+  not-in-pool **+0.066** (95% CI about +0.05 to +0.10, 33/34 insertions correct), famous not-in-pool ~0, in-pool
+  scenarios -0.0001 to -0.0008. Rank 1 is never touched.
+- **But the gain is an artefact of the scenario.** All 246 panel truths are genuinely in `casmi26-v2-pool`; the
+  "removed from pool" scenario deletes famous NP-database members that the real pool contains. 95% of panel truths are
+  NP members vs 3% of window rows, and with w_np = 0 the gain is exactly 0 (w_np 0.5 / 1.0 / 1.5: +0.028 / +0.060 /
+  +0.078). The panel cannot measure the real target, answers genuinely missing from the pool.
+- Real test needed: the rare-NP 240 panel on the GPU box (14/240 truths absent from the pool, real membership). Upper
+  bound there if all 14 were inserted at position 2: +0.029 on that panel. The box (192.168.0.100 / .106) did not
+  answer ssh from the laptop on 2026-12-08, so this is parked. No kernel cell was written; nothing to submit.
+
+### 2026-12-08 (Molecule-2): rare-NP 240 panel gate with real pool membership: FAIL, do not ship the PubChem-window rescue
+- Code: `src/analysis/pubchem_rescue_rare.py` → `data/val/pubchem_rescue_rare.csv`. Panel `data/eval_obscure/obscure_eval` (fold-safe fpnet_fold0, full ±5 ppm window), with pool membership taken from `casmi26-v2-pool/pool_meta.key`: 226 truths in the pool, **14 absent** (all 14 are NP members).
+- Baseline stand-in: pool main list (z+0.15pop, and z+0.15pop+NP) → PubChem merge (z+0.25pop at slots 4/8/12/16/20, plus the S>6 & pop≥5 promote) → emulated LOTUS cell. Baseline MRR 0.581/0.587; absent truths 0.264; in-pool 0.601/0.606.
+- Grid of 480 settings (w_np 0–1.5 × T 2–4 × G .25–1 × P 2/3 × pool allowed or not). **No setting is positive overall.** The most absent-truth gain is +0.43 RR summed over the 14 (P=2, w_np=1.5), and it costs −0.004 to −0.005 on in-pool. At P=3 it is +0.26 summed vs −0.0012 in-pool, which nets to 0.000 overall.
+- That "gain" is **one molecule**: the absent truths go 1 up and 3 down, the in-pool ones 0 up and 10–15 down. It technically meets the letter of the ≤0.002 criterion at P=3, but it is a single hit chosen from 480 configurations on n=14. That is noise, so the verdict is fail.
+- Why: the 14 absent truths' z-ranks in their window are [1,1,1,2,3,3,5,7,9,9,10,82,279,3759]. The ones the spectrum gets right (z-rank 1–3) are already placed by the existing PubChem merge/LOTUS. The rest lose to other unlisted rows. A doc-free z-lead rule has nothing to add over the current channel. The NP panel's earlier "+" came only from the NP bonus on in-pool truths (see the previous entry).
+- No Kaggle cell written. Closed.
+
+## 2026-12-08 — where GLACIER can act in the 0.531 stack (limits the ftgl upside)
+- e160 cell (6P H1N1 fusion): `FUSE_KEEP1` locks rank 1; ICE .25 / GL .25 / V10 .22 / V9 .10 / CP .10 / V11 .08 reorder ranks 2-25 only.
+- C2 neural rank-1 swap runs `C2_ARM = 'a'`: only lists that neither ICE nor GL scored (ICE-blind), agreement of V10/V9/CP/V11.
+  Arm `b` (ICE/GL-covered lists, fused margin > 0, cap 15) exists in the code but is audit-only.
+- So in the deployed 0.531 GLACIER never changes rank 1; a better GLACIER can only move answers among ranks 2-25
+  (worth at most 1/2 - 1/k per molecule). Expected ftgl gain is small (~+0.000-0.005).
+- If ftgl beats the anchor, the follow-up that lets it matter is `C2_ARM = 'b'` (or a+b) on the ftgl base with a small cap;
+  commit dry run on the 12 visible molecules: arm b eligible 5 / fired 5 with the guard open. Unvalidated: needs an LB slot.
+- Molecule-2 (other session): full-PubChem mass-window rescue fails on the rare-NP 240 panel (real pool membership);
+  remaining misses are a ranking problem, not coverage. Not wired.
