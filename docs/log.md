@@ -610,3 +610,22 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   the neural sum, not GL, ranks the truth better). e180 cannot tell whether more rescorer weight helps the stronger
   0.531 order, so no GL-weight variant. scripts/make_glw_variant.py kept for reference.
 - Arm b evidence unaffected (top 15: 9 right / 0 wrong; fires on 1.4% of right leaders).
+- **Arm-b cap curve on e180** (from `data/val/e180_armb.csv`, sorted by fused margin), ft GL:
+
+  | lists swapped (cap) | right | wrong | summed RR change | fused margin at the cap |
+  |---|---|---|---|---|
+  | 15 | 9 | 0 | +5.1 | 3.60 |
+  | 25 | 18 | 0 | +9.8 | 3.16 |
+  | 40 | 29 | 0 | +16.7 | 2.90 |
+  | 60 | 41 | 0 | +23.8 | 2.50 |
+  | 100 | 60 | 0 | +35.2 | 1.43 |
+  | all 173 | 98 | 2 | +55.5 | 0.01 |
+
+  - The only 2 wrong fires (correct leader swapped out) have fused margins 0.37 and 0.05. Stock GL gives the same picture.
+  - So on e180 a margin threshold (e.g. fused ≥ 1.5) is clean far beyond the 15-list cap. Hidden leaders are right more often, so the cap is the safety margin there.
+  - If arm b scores well, the next probe is a margin floor plus a larger cap (e.g. 30), not a lower floor.
+
+### 2026-12-09 00:06 UTC — LOTUS v2 scored; combo submitted
+- 59556681 (s531-lotus v2: 0.531 + LOTUS NP prior + LOTUS rescue) = **0.531**, identical to 59540952. The rescue layer is neutral on public LB at 3-decimal resolution.
+- Combo (0.531 + ft GLACIER + LOTUS rescue) went in after the UTC reset: 59572408.
+- Still pending: 59559862 (repro plain), 59567449 (ft GLACIER), 59568144 (ft GLACIER + C2 arm b), 59572408 (combo).
