@@ -666,3 +666,38 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 
 - e180 says both arms could go well past their caps. Caveats: e180 leaders come from the FPNet bank (36% right) and are weaker than test leaders (library matches, guarded at 0.825); e180 has no ICE/GL-blind lists, so arm a's own population (negative mode, unsimulable adducts) is untested; public b15 was net ~0 on ~5 public lists.
 - Next probes if ab30 holds ≥ 0.531: higher arm a cap (a30), then larger b cap. Each public swap is ±0.004, so the public board will only show gross failures.
+
+## 2026-12-09 (Molecule-2): second GLACIER fine-tune seed on the GPU box; seed ensembles are null on e180
+- Box setup: RDKit is blocked natively on the box by Windows Application Control, so training runs in WSL (casmi2 env +
+  `~/casmi26/gl_site`: pytorch_lightning 2.4.0, lightning_utilities, torchmetrics, einops, tqdm). Scheduled tasks
+  `casmi_glft` (run_glft.sh) and `casmi_e180gl` (run_e180gl.sh), outputs `C:\Users\GPU2\casmi26\glft\`.
+  One gl_ft process takes ~31 GB of WSL's 31 GB: two at once crashed the WSL VM (05:04 UTC), so runs are sequential.
+  `src/train/gl_ft.py` gained `--cache` (shared prep) and `--no-step-ckpts` (keep best + last only; box C: had 1.8 GB free,
+  4.8 GB after deleting ultrams_emb/ultrams_model/dreamsfp_d2/ultra_smoke_* with the user's OK).
+- s1 (same recipe as the Kaggle ft, seed 1, 20k steps, ~1.9 h on the 5080): held-out val best 0.9866 at step 10k
+  (Kaggle ft 0.987), last 0.9806.
+- e180 (`src/analysis/e180_gl_ens.py`, paired bootstrap vs the Kaggle ft):
+
+  | model | in-group MRR | fused .65 KEEP1 | fused .65 open |
+  |---|---|---|---|
+  | stock | 0.731 | 0.5368 | 0.5888 |
+  | ft (Kaggle) | 0.800 | 0.5384 | 0.6068 |
+  | s1 best | 0.798 | 0.5391 | 0.6076 |
+  | s1 last | 0.801 | 0.5408 | 0.6131 |
+  | ft + s1 (mean score) | 0.794 | 0.5385 | 0.6039 |
+  | ft + s1 + s1 last | 0.791 | 0.5395 | 0.6071 |
+
+  All deltas vs ft within ±0.01 in-group (CIs span 0). The fine-tune is reproducible across seeds and the recipe is not
+  variance-limited, so a multi-checkpoint GLACIER is not worth the extra Kaggle runtime. k7 (7 decoys, contrastive
+  weight 1.0) is training; it tests the recipe, not the seed.
+- **Full-0.531 replay on e180: not built (agreed with Molecule-1).** No library leak: 0 of 417 e180 [M+H]+ structures are in
+  extlib-gnps-full or MassBank-harmonized. E180X treats e180 like hidden (neither is in train). But the leader would not be
+  representative. NPX (NPX_RANK1=True) and NP_W push against e180's synthetic truths and toward hidden NPs, and e180
+  truths are outside casmi26-v2-pool (PubChem channel only; hidden ~94% in pool). A forced IS_RERUN costs a hidden-scale
+  run (session guards to 8.8 h) against ~8 h of weekly quota. No leak-free bed with the real 0.531 leader exists. Arm
+  settings stay: a cap 15 + b cap 30, fused floor 1.5.
+
+### 2026-12-09 08:30 UTC — ab30 submitted
+- s531-ftgl-ab30 v1 (arm a cap 15 + arm b cap 30, floor 1.5) passed the gate (ft ckpt, GLACIER scored, LOTUS clean, arm b, with_a true); commit dry run on the 12 visible: a 0 eligible, b 1 fired, overlap 0. Submitted with user OK: **59592363**.
+- b30-only v1: NOT READY (empty log, likely the 429 rate limit); dominated by ab30, not used.
+- Molecule-2: GLACIER seed ensembles null on e180 (in-group 0.79-0.80 vs 0.800); full-0.531 replay on e180 rejected (NP prior + in-pool channel make its leader unrepresentative; 4-8 h rerun).
