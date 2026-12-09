@@ -643,3 +643,8 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 ### 2026-12-09 05:13 UTC — ft GLACIER scored
 - 59567449 (0.531 + fine-tuned GLACIER, arm a) = **0.531**. As expected: with KEEP1 and arm a, GLACIER only reorders ranks 2-25 (e180 predicted +0.0016 there), below 3-decimal resolution. Its value is only via rank-1 swaps (arm b / ab30).
 - Pending: 59568144 (ft GLACIER + arm b INSTEAD of arm a), 59572408 (combo).
+
+### 2026-12-09 05:49 UTC — arm b (instead of arm a) = 0.527
+- 59568144 (ft GLACIER + C2 arm b cap 15, arm a DROPPED) = **0.527** = the 0.531's parent without C2. Reading: arm a ≈ +0.004 on public; arm b15 ≈ 0 net on public.
+- Granularity: public ≈ 1/3 of 400 ≈ 133 molecules; one rank-2→1 swap = ±0.5/133 ≈ ±0.0038. So arm a = about one net-correct public swap; arm b15 = net zero over the ~5 public lists it touches (e.g. 0/0 or 1 right / 1 wrong). Too few to contradict e180 (b at cap 15: 9 right / 0 wrong; cap 30 floor 1.5: 29 / 0), but no public support either.
+- ab30 (arm a + arm b cap 30, floor 1.5) is running as a prerun; expected public ≈ 0.531 ± a few swaps. Private (~267 mols) carries ~2/3 of each arm's fires.
