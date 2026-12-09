@@ -701,3 +701,7 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 - s531-ftgl-ab30 v1 (arm a cap 15 + arm b cap 30, floor 1.5) passed the gate (ft ckpt, GLACIER scored, LOTUS clean, arm b, with_a true); commit dry run on the 12 visible: a 0 eligible, b 1 fired, overlap 0. Submitted with user OK: **59592363**.
 - b30-only v1: NOT READY (empty log, likely the 429 rate limit); dominated by ab30, not used.
 - Molecule-2: GLACIER seed ensembles null on e180 (in-group 0.79-0.80 vs 0.800); full-0.531 replay on e180 rejected (NP prior + in-pool channel make its leader unrepresentative; 4-8 h rerun).
+
+### 2026-12-09 10:05 UTC — a30b30 staged and prerunning
+- kaggle/s531_ftgl_a30b30 = ab30 with arm a cap 30 (one line). Prerun only: scripts/ftgla30b30_prerun.sh (retries the log download to avoid the 429 false NOT READY that hit b30). Commit run ≈ 52 GPU min.
+- Submitting it needs the user's OK; natural trigger is ab30 (59592363) holding ≥ 0.531.
