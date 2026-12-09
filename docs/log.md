@@ -730,3 +730,8 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 - Deployed ft.pt = val-best at step 6000 (in-run val MRR 0.987; 0.982-0.987 after). The in-run val (250 mols, base 0.968) is saturated and can't pick a checkpoint. The Kaggle run kept only the val-best file.
 - Molecule-2 on e180 (paired bootstrap vs ft): k7last (step 20k, 7 decoys, contrastive 1.0) KEEP1 +0.0040 [+0.0015, +0.0071], open +0.0069; s1last +0.0025; val-best checkpoints null; ensembles add nothing over k7last. About 1.5 of 391 molecules, below public resolution (one public swap ≈ 0.004).
 - Plan: no standalone LB probe. Offer k7last as a fold-in for the final-pick kernel (dataset version + push, user OK). Box C: full (0 B); Molecule-2 stopped box training.
+
+### 2026-12-09 12:55 UTC — k7last folded into the final-pick kernel (user OK)
+- New private dataset oppenheimer6th/casmi26-glacier-k7last: Molecule-2's k7 run, step-20k checkpoint, saved as glacier_timstof.pt (sha256 5dc3e8c9d05a93f9…), plus its log.jsonl.
+- kaggle/s531_ab30_k7 = ab30 (arm a cap 15 + arm b cap 30, floor 1.5) with casmi26-glacier-timstof replaced by casmi26-glacier-k7last (the cell rglobs glacier_timstof.pt; only one copy is mounted). Prerun only: scripts/ab30k7_prerun.sh; gate also requires the FT path to be the k7last dataset.
+- a30b30 v1 READY (would fire 1 on the visible). Not submitted.
