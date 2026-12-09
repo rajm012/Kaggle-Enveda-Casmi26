@@ -652,3 +652,17 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 ### 2026-12-09 ~08:20 UTC — combo scored; ab30 submit armed
 - 59572408 (0.531 + ft GLACIER + LOTUS rescue, arm a) = **0.531**. Ladder: every arm-a variant = 0.531; arm b instead of a = 0.527.
 - ab30 run v1 COMPLETE. User OK to submit; scripts/ftglab30_submit.sh submits it as soon as ftglab30_prerun.sh logs READY (ft ckpt, n_gl_scored>0, LOTUS clean, arm b, with_a true); never on NOT READY.
+
+### 2026-12-09 08:30 UTC — e180: 4-neural agreement rule vs cap (arm a's ranking too)
+From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same-formula challenger and fused > 0):
+
+| cap | ranked by agreed (arm a) right/wrong | sum Δrr | ranked by fused (arm b) right/wrong | sum Δrr |
+|---|---|---|---|---|
+| 15 | 11 / 0 | +5.75 | 9 / 0 | +5.08 |
+| 30 | 19 / 0 | +10.33 | 21 / 0 | +11.83 |
+| 60 | 35 / 0 | +20.44 | 41 / 0 | +23.83 |
+| 100 | 60 / 0 | +35.20 | 60 / 0 | +35.22 |
+| 173 | 98 / 2 | +55.53 | 98 / 2 | +55.53 |
+
+- e180 says both arms could go well past their caps. Caveats: e180 leaders come from the FPNet bank (36% right) and are weaker than test leaders (library matches, guarded at 0.825); e180 has no ICE/GL-blind lists, so arm a's own population (negative mode, unsimulable adducts) is untested; public b15 was net ~0 on ~5 public lists.
+- Next probes if ab30 holds ≥ 0.531: higher arm a cap (a30), then larger b cap. Each public swap is ±0.004, so the public board will only show gross failures.
