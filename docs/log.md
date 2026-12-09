@@ -629,3 +629,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 - 59556681 (s531-lotus v2: 0.531 + LOTUS NP prior + LOTUS rescue) = **0.531**, identical to 59540952. The rescue layer is neutral on public LB at 3-decimal resolution.
 - Combo (0.531 + ft GLACIER + LOTUS rescue) went in after the UTC reset: 59572408.
 - Still pending: 59559862 (repro plain), 59567449 (ft GLACIER), 59568144 (ft GLACIER + C2 arm b), 59572408 (combo).
+
+### 2026-12-09 01:27 UTC — repro-0531 plain scored
+- 59559862 (repro of 0.531, no LOTUS attachment) = **0.531**. With 59540952 (NP prior) and 59556681 (NP prior + rescue) also at 0.531, neither LOTUS layer moves the public score. Our account reproduces the public 0.531 exactly.
+- Pending: 59567449 (ft GLACIER), 59568144 (ft GLACIER + arm b), 59572408 (combo).
