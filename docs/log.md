@@ -634,8 +634,12 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 - 59559862 (repro of 0.531, no LOTUS attachment) = **0.531**. With 59540952 (NP prior) and 59556681 (NP prior + rescue) also at 0.531, neither LOTUS layer moves the public score. Our account reproduces the public 0.531 exactly.
 - Pending: 59567449 (ft GLACIER), 59568144 (ft GLACIER + arm b), 59572408 (combo).
 
-### 2026-12-09 05:40 UTC — arm b replaces arm a (confound); a+b variant staged
+### 2026-12-09 05:10 UTC — arm b replaces arm a (confound); a+b variant staged
 - The C2 cell applies ONE arm: `sel = fires[C2_ARM]`. The 0.531 is the 0.527 + C2 arm a (cap 15, ICE/GL-blind lists). So s531-ftgl-b (59568144) and s531-ftgl-b30 DROP arm a's swaps: their score = 0.531 − (arm a gain) + (arm b gain). Read 59568144 against that, not against plain 0.531.
 - Arms a and b are disjoint by construction (a: lists no ICE/GL score; b: lists with one), so they stack.
 - e180 decomposition (ft GLACIER, 391 mols, MRR 0.5355): truth at r1 35.5%, r2 22.3%, r3-5 22.0%, r6-25 4.6%, never in list 15.6%. Leader has the truth formula in 96% of truth-present misses. Blind r1<->r2 swap: −0.067. So selective rank-1 swaps are the lever.
 - kaggle/s531_ftgl_ab30: arm a cap 15 (as deployed) + arm b cap 30, fused floor 1.5; per-arm caps (C2_CAPS), overlap assert, audit with_a. Prerun only (scripts/ftglab30_prerun.sh, no submit). b30 v1 also prerunning.
+
+### 2026-12-09 05:13 UTC — ft GLACIER scored
+- 59567449 (0.531 + fine-tuned GLACIER, arm a) = **0.531**. As expected: with KEEP1 and arm a, GLACIER only reorders ranks 2-25 (e180 predicted +0.0016 there), below 3-decimal resolution. Its value is only via rank-1 swaps (arm b / ab30).
+- Pending: 59568144 (ft GLACIER + arm b INSTEAD of arm a), 59572408 (combo).
