@@ -648,3 +648,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 - 59568144 (ft GLACIER + C2 arm b cap 15, arm a DROPPED) = **0.527** = the 0.531's parent without C2. Reading: arm a ≈ +0.004 on public; arm b15 ≈ 0 net on public.
 - Granularity: public ≈ 1/3 of 400 ≈ 133 molecules; one rank-2→1 swap = ±0.5/133 ≈ ±0.0038. So arm a = about one net-correct public swap; arm b15 = net zero over the ~5 public lists it touches (e.g. 0/0 or 1 right / 1 wrong). Too few to contradict e180 (b at cap 15: 9 right / 0 wrong; cap 30 floor 1.5: 29 / 0), but no public support either.
 - ab30 (arm a + arm b cap 30, floor 1.5) is running as a prerun; expected public ≈ 0.531 ± a few swaps. Private (~267 mols) carries ~2/3 of each arm's fires.
+
+### 2026-12-09 ~08:20 UTC — combo scored; ab30 submit armed
+- 59572408 (0.531 + ft GLACIER + LOTUS rescue, arm a) = **0.531**. Ladder: every arm-a variant = 0.531; arm b instead of a = 0.527.
+- ab30 run v1 COMPLETE. User OK to submit; scripts/ftglab30_submit.sh submits it as soon as ftglab30_prerun.sh logs READY (ft ckpt, n_gl_scored>0, LOTUS clean, arm b, with_a true); never on NOT READY.
