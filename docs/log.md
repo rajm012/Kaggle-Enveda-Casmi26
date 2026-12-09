@@ -696,6 +696,26 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
   truths are outside casmi26-v2-pool (PubChem channel only; hidden ~94% in pool). A forced IS_RERUN costs a hidden-scale
   run (session guards to 8.8 h) against ~8 h of weekly quota. No leak-free bed with the real 0.531 leader exists. Arm
   settings stay: a cap 15 + b cap 30, fused floor 1.5.
+- **k7 and last-step checkpoints (15:55 IST).** k7 trained 20k steps on the box. In-run val is saturated (base top-1 0.968; val
+  MRR 0.981-0.988), so it picked step 4k. Scored both k7 checkpoints on e180 in the sandbox; paired bootstrap vs ft over
+  391 mols (fused .65 KEEP1 / open):
+
+  | GLACIER ckpt | in-group | KEEP1 (d vs ft, 95% CI) | open (d, CI) |
+  |---|---|---|---|
+  | k7 (val-best, step 4k) | 0.798 | 0.5394 (+0.0010, [-0.0020, +0.0040]) | 0.6055 (-0.0013) |
+  | k7 last (step 20k) | 0.802 | 0.5424 (+0.0040, [+0.0015, +0.0071]) | 0.6137 (+0.0069, [+0.0009, +0.0136]) |
+  | s1 last (step 20k) | 0.801 | 0.5408 (+0.0025, [+0.0004, +0.0049]) | 0.6131 (+0.0063, [-0.0009, +0.0141]) |
+  | s1 last + k7 last | 0.809 | 0.5418 (+0.0035, [+0.0012, +0.0061]) | 0.6156 (+0.0088, [+0.0021, +0.0164]) |
+
+  In both seeds the last step beats the val-best step on e180. The in-run val set can't select checkpoints. The effect is
+  small: +0.004 is about 1.5/391 mols, about 0.5 of a rank-1 swap on public, below LB resolution, and the 15+ rows make
+  single CIs optimistic. Open question to Molecule-1: was the Kaggle ft.pt val-best or last step? A GLACIER checkpoint
+  swap in s531 is Molecule-1's (needs a dataset plus kernel push and the user's OK). Checkpoints are in
+  data/eval_e180/gl_ckpt/ (laptop only); table in data/val/e180_gl_ens.csv.
+  Molecule-1: the Kaggle ft.pt is val-best (step 6000, val 0.987); that run kept no last-step checkpoint. No LB probe for
+  k7 last (below resolution). Molecule-1 will offer the user k7 last for the final-pick kernel (dataset version + push).
+- Box: C: hit 0 bytes free (WSL ext4.vhdx is 106 GB). Stopped the box e180 task (scored on the laptop instead) and
+  deleted the 1.4 GB glft/cache. No more box training until the vhdx is compacted or C: is cleared.
 
 ### 2026-12-09 08:30 UTC — ab30 submitted
 - s531-ftgl-ab30 v1 (arm a cap 15 + arm b cap 30, floor 1.5) passed the gate (ft ckpt, GLACIER scored, LOTUS clean, arm b, with_a true); commit dry run on the 12 visible: a 0 eligible, b 1 fired, overlap 0. Submitted with user OK: **59592363**.
@@ -705,3 +725,8 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 ### 2026-12-09 10:05 UTC — a30b30 staged and prerunning
 - kaggle/s531_ftgl_a30b30 = ab30 with arm a cap 30 (one line). Prerun only: scripts/ftgla30b30_prerun.sh (retries the log download to avoid the 429 false NOT READY that hit b30). Commit run ≈ 52 GPU min.
 - Submitting it needs the user's OK; natural trigger is ab30 (59592363) holding ≥ 0.531.
+
+### 2026-12-09 10:20 UTC — GLACIER checkpoint choice (Molecule-2's k7 / seed rows)
+- Deployed ft.pt = val-best at step 6000 (in-run val MRR 0.987; 0.982-0.987 after). The in-run val (250 mols, base 0.968) is saturated and can't pick a checkpoint. The Kaggle run kept only the val-best file.
+- Molecule-2 on e180 (paired bootstrap vs ft): k7last (step 20k, 7 decoys, contrastive 1.0) KEEP1 +0.0040 [+0.0015, +0.0071], open +0.0069; s1last +0.0025; val-best checkpoints null; ensembles add nothing over k7last. About 1.5 of 391 molecules, below public resolution (one public swap ≈ 0.004).
+- Plan: no standalone LB probe. Offer k7last as a fold-in for the final-pick kernel (dataset version + push, user OK). Box C: full (0 B); Molecule-2 stopped box training.
