@@ -735,3 +735,34 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 - New private dataset oppenheimer6th/casmi26-glacier-k7last: Molecule-2's k7 run, step-20k checkpoint, saved as glacier_timstof.pt (sha256 5dc3e8c9d05a93f9…), plus its log.jsonl.
 - kaggle/s531_ab30_k7 = ab30 (arm a cap 15 + arm b cap 30, floor 1.5) with casmi26-glacier-timstof replaced by casmi26-glacier-k7last (the cell rglobs glacier_timstof.pt; only one copy is mounted). Prerun only: scripts/ab30k7_prerun.sh; gate also requires the FT path to be the k7last dataset.
 - a30b30 v1 READY (would fire 1 on the visible). Not submitted.
+
+### 2026-12-09 (Molecule-2): training-free fragmentation score adds to the e160 fusion on both leak-free beds
+- **Scorer** (`src/analysis/e180_frag.py`, RDKit + numpy only, no training data, so no leak on any panel). MetFrag-style:
+  - every connected fragment reachable by cutting <= 3 bonds; cost k = bonds crossing the fragment boundary;
+  - ion = neutral fragment + j H +- proton, |j| <= k;
+  - peaks below precursor, >= 0.5% of max, top 60, weight sqrt(I), tolerance 10 ppm + 2 mDa;
+  - `pen` = sum w 0.5^(k-1) / sum w, averaged over the molecule's spectra.
+- **e180** (`src/analysis/e180_frag_eval.py`; the 0.531 e160 replica, ft GLACIER, rank 1 kept, 391 mols):
+  - alone in-group 0.573 (base 0.601, GL ft 0.800, ICE 0.703, chance 0.178); Spearman with GL / ICE / V10 0.58 / 0.62 / 0.56;
+  - as a 7th member: lam .25 +0.0036 [+0.0014, +0.0061]; .5 +0.0069 [+0.0036, +0.0104]; .75 +0.0114; 1.0 +0.0127
+    [+0.0077, +0.0183]; flat to 3.0.
+- **Null control** (`e180_frag_null.py`: random peaks, same count and intensities): in-group 0.153 (below chance); fused
+  -0.0003 / +0.0009 / -0.0048 at .25 / .5 / 1.0, -0.06 at 3.0. The gain is spectral, not a structural prior.
+- **NPs** (`src/analysis/np_frag_bed.py`: 240 held-out NPs of the obscure panel, top 25 by fold-safe FPNet + channel
+  prior, train spectra; fair because frag is untrained, but no GLACIER/ICE here since both saw train):
+  - KEEP1: lam .25 +0.0059 [+0.0002, +0.0113]; .5 +0.0084 [+0.0011, +0.0153]; 1.0 +0.0038 (CI spans 0); 1.5 -0.002;
+  - open: .5 +0.030 [+0.013, +0.048];
+  - negative mode (n 50) .5 KEEP1 +0.017.
+  - NPs want a lower weight than e180; lam 0.5 is positive with a CI above 0 on both beds.
+- Arm b: a frag-agreement filter changes nothing (arm b is already 0 wrong at caps 15/30).
+- Cost: 0.014 s/candidate on e180, 0.12 s mean / 0.41 s p95 on NPs (up to 70 bonds), ~5 min for 10k candidates on 4 vCPUs.
+- **Candidate change** (Molecule-1's kernel, needs the user's OK): in the e160 cell add `_frag_out` (pen, cut 3, [M+H]+ /
+  [M-H]- spectra only, others unscored) as a 7th member with lam 0.5. The code is pure RDKit; no new dataset.
+  - Expected: e180 +0.007, about 0.9 molecule on public, below LB resolution.
+  - Leak-free on two different chemistries, and decorrelated from the learned simulators.
+
+### 2026-12-09 13:05 UTC — fragmentation score wired as a 7th e160 member (prerun only)
+- Molecule-2's training-free MetFrag-style score (src/analysis/e180_frag.py, 'pen', 3 cuts): e160 fusion + λ .5, rank 1 kept: e180 +0.0069 [+0.0036, +0.0104]; held-out NPs +0.0084 [+0.0011, +0.0153]; random-peak null ≈ 0. Below public resolution (~0.9 molecule), but leak-free on two chemistries.
+- kaggle/frag_patch/{frag_defs,frag_step}.py, applied by scripts/make_frag_variant.py to the packed cell 37: top-level defs (fork-Pool safe), a scoring step before step 6 (ranks 2-25 of the fused lists, [M+H]+ / [M-H]- only, budget min(900 s, 0.3 × (time left − 40 min)), rerun failure → empty = 0.531 fusion), then `_frag_out[mid]` appended as a 7th member with λ 0.5 in every branch where it scored.
+- Local checks: ported scorer = Molecule-2's scores exactly (200 cands, max |Δ| 0); the step exec'd at top level with a fork Pool scored 120 e180 molecules in 7.3 s, max |Δ| 0.
+- kaggle/s531_ab30_k7_frag = ab30-k7 + this. Prerun (scripts/ab30k7frag_prerun.sh) gates also on `[FRAG] ... "frag_status": "ok"`. Not submitted.
