@@ -777,3 +777,7 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
   - ab30-k7-frag: same, plus `[FRAG] frag_status ok, 12 jobs, 12 scored, 4.8 s`, n_frag_fused 12.
 - Submitted ab30-k7-frag v1 by hand after the hand-checked gate (user OK): **59609684**.
 - Scoring pending: 59592363 (ab30), 59609684 (ab30-k7-frag). ab30-k7 and a30b30 are READY, not submitted.
+
+### 2026-12-09 16:03 UTC — ab30 = 0.531
+- 59592363 (arm a cap 15 + arm b cap 30, floor 1.5; ft GLACIER) = **0.531**, same as arm a alone. Arm b's extra swaps are net zero on the public ~133 (each swap ±0.004), consistent with b15-alone = 0.527 = parent. No public evidence for or against arm b; e180 still says it's clean.
+- Pending: 59609684 (ab30-k7-frag).
