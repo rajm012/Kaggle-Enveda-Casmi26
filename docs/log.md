@@ -766,3 +766,14 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 - kaggle/frag_patch/{frag_defs,frag_step}.py, applied by scripts/make_frag_variant.py to the packed cell 37: top-level defs (fork-Pool safe), a scoring step before step 6 (ranks 2-25 of the fused lists, [M+H]+ / [M-H]- only, budget min(900 s, 0.3 × (time left − 40 min)), rerun failure → empty = 0.531 fusion), then `_frag_out[mid]` appended as a 7th member with λ 0.5 in every branch where it scored.
 - Local checks: ported scorer = Molecule-2's scores exactly (200 cands, max |Δ| 0); the step exec'd at top level with a fork Pool scored 120 e180 molecules in 7.3 s, max |Δ| 0.
 - kaggle/s531_ab30_k7_frag = ab30-k7 + this. Prerun (scripts/ab30k7frag_prerun.sh) gates also on `[FRAG] ... "frag_status": "ok"`. Not submitted.
+
+### 2026-12-09 13:40 UTC — ab30-k7-frag submit armed (user OK, given here and in Molecule-2's session)
+- scripts/ab30k7frag_submit.sh submits v1 once ab30k7frag_prerun.sh logs READY (k7last ckpt, GLACIER scored, LOTUS clean, arm b + with_a, `[FRAG]` ok).
+- Incident: the first start's READY grep still pointed at `[ftgl-ab30]` (the sed copy didn't rewrite the escaped pattern), so it matched ab30's old READY and tried to submit while the kernel was still RUNNING. Kaggle rejected it (400), no submission was created, and the script was killed before any retry. Pattern fixed to `[ab30-k7-frag]` and restarted. Lesson: grep the copied script for the old tag before starting a submit chain.
+
+### 2026-12-09 15:52 UTC — ab30-k7-frag submitted: 59609684
+- Both prerun scripts (ab30-k7, ab30-k7-frag) logged NOT READY at 21:19 IST with an empty n_gl_scored: their log download never succeeded in 12 tries (likely API rate limiting while several pollers ran). Downloaded by hand, both logs pass every check.
+  - ab30-k7: k7last ckpt path, n_gl_scored 11, LOTUS clean, arm b with_a true, would fire 1.
+  - ab30-k7-frag: same, plus `[FRAG] frag_status ok, 12 jobs, 12 scored, 4.8 s`, n_frag_fused 12.
+- Submitted ab30-k7-frag v1 by hand after the hand-checked gate (user OK): **59609684**.
+- Scoring pending: 59592363 (ab30), 59609684 (ab30-k7-frag). ab30-k7 and a30b30 are READY, not submitted.
