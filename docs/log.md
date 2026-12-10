@@ -786,3 +786,8 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 
 ab30 + k7last GLACIER + training-free fragmentation score (7th e160 member, λ 0.5) scored **0.531** public, same as ab30 and the plain 0.531.
 Neither the k7last swap nor the frag member moved a public rank-1 by a net swap (granularity ±0.0038). Final-pick choice rests on leak-free e180/NP evidence.
+
+## 2026-12-10 00:00 UTC — final picks marked (user OK)
+- 59609684 casmi26-s531-ab30-k7-frag v1 (0.531): leak-free gains from arm b (0 wrong on e180), k7last (+0.004 e180) and frag (+0.007 e180, +0.008 NPs).
+- 59559862 casmi26-repro-0531 v2 (0.531): plain public-0.531 hedge.
+- Kaggle shows 2/2 selected. Change before 2026-12-14 23:59 UTC if a better candidate lands.
