@@ -791,3 +791,9 @@ Neither the k7last swap nor the frag member moved a public rank-1 by a net swap 
 - 59609684 casmi26-s531-ab30-k7-frag v1 (0.531): leak-free gains from arm b (0 wrong on e180), k7last (+0.004 e180) and frag (+0.007 e180, +0.008 NPs).
 - 59559862 casmi26-repro-0531 v2 (0.531): plain public-0.531 hedge.
 - Kaggle shows 2/2 selected. Change before 2026-12-14 23:59 UTC if a better candidate lands.
+
+### 2026-12-10 — box back; arm c (frag-aware rank-1 swap) is arm b past its cap, nothing new
+- Box: RTX 5080 idle, WSL 31 GB RAM, but C: has 3.9 GB free (WSL vhdx on C:), so box runs must stay under ~3 GB of new writes.
+- `src/analysis/e180_armc.py`: in the leader's same-formula group, fused = z(base) + CUR·z(ICE, GL k7last, V10, V9, CP, V11) + 0.5 z(frag pen), rank 1 open, arm b top 30 excluded. 41 fires, 24 right, 0 wrong, net d_rr +12.95 (+0.033 on 391). Adding GL & ICE, frag, or ≥3/4-neural filters changes nothing (same 41). 39 of the 41 are arm b fires past cap 30; only 2 are new. So arm c is just a larger arm b cap.
+- Arm b on e180 by fused floor: 0 → 173 fires / 2 wrong; 0.5 → 141 / 0; 1.5 → 96 / 0; 3.0 → 35 / 0. e180 fires on 44% of lists because its FPNet leaders are weak (36% right). On the 12 visible test lists arm b fired once at floor 1.5, and public b15 / ab30 netted ~0 swaps, so test leaders are much stronger and e180 can't set the cap or floor.
+- Tables: data/val/e180_armc.csv, e180_armc_rows.csv. No kernel change.
