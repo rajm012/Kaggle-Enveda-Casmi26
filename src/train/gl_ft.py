@@ -34,9 +34,13 @@ ap.add_argument('--val-mols', type=int, default=300)
 ap.add_argument('--eval-every', type=int, default=1000)
 ap.add_argument('--seed', type=int, default=0)
 ap.add_argument('--prep-only', action='store_true')
+ap.add_argument('--cache', default=None, help='dir for tims.parquet / pool.parquet (default: --out); lets runs share one prep')
+ap.add_argument('--no-step-ckpts', action='store_true', help='keep only glacier_timstof.pt (best) and glacier_last.pt')
 ap.add_argument('--max-hours', type=float, default=1e9, help='stop training after this many hours (final eval + save)')
 a = ap.parse_args()
 os.makedirs(a.out, exist_ok=True)
+a.cache = a.cache or a.out
+os.makedirs(a.cache, exist_ok=True)
 random.seed(a.seed)
 np.random.seed(a.seed)
 LOG = open(os.path.join(a.out, 'log.jsonl'), 'a')
@@ -67,7 +71,7 @@ RDLogger.DisableLog('rdApp.*')
 # ------------------------------------------------------------------ data
 cols = ['inchikey14', 'normalized_smiles', 'molecular_formula', 'adduct', 'ionization_mode', 'instrument_type',
         'precursor_mz', 'ms2_mzs', 'ms2_normalized_intensities', 'collision_energy_ev']
-cache = os.path.join(a.out, 'tims.parquet')
+cache = os.path.join(a.cache, 'tims.parquet')
 if os.path.exists(cache):
     df = pd.read_parquet(cache)
 else:
@@ -108,7 +112,7 @@ else:
     os.replace(cache + '.tmp', cache)
     df = pd.read_parquet(cache)
 # all train structures (any instrument) as the decoy pool, by formula
-pool_cache = os.path.join(a.out, 'pool.parquet')
+pool_cache = os.path.join(a.cache, 'pool.parquet')
 if os.path.exists(pool_cache):
     pool = pd.read_parquet(pool_cache)
 else:
@@ -323,7 +327,7 @@ while step < a.steps and (time.time() - T_START) < a.max_hours * 3600:
         mrr, top1, _ = evaluate()
         log(stage='eval', step=step, mrr=mrr, top1=top1, base=base_mrr)
         sd = {k: v.detach().cpu() for k, v in model.state_dict().items()}
-        torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, f'glacier_step{step}.pt'))
+        torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_last.pt' if a.no_step_ckpts else f'glacier_step{step}.pt'))
         if mrr > best:
             best = mrr
             torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_timstof.pt'))
@@ -332,7 +336,7 @@ if step % a.eval_every != 0 and step != a.steps:
     mrr, top1, _ = evaluate()
     log(stage='eval', step=step, mrr=mrr, top1=top1, base=base_mrr)
     sd = {k: v.detach().cpu() for k, v in model.state_dict().items()}
-    torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, f'glacier_step{step}.pt'))
+    torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_last.pt' if a.no_step_ckpts else f'glacier_step{step}.pt'))
     if mrr > best:
         best = mrr
         torch.save({'hyper_parameters': hp, 'state_dict': sd}, os.path.join(a.out, 'glacier_timstof.pt'))

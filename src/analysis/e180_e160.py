@@ -105,7 +105,7 @@ def arm_b(final, fm, S, truth, cap=15):
                 best = (agreed, fused, j)
         if best and best[1] > 0:
             c = top[best[2]]
-            rows.append(dict(molecule=m, agreed=best[0], fused=best[1], right=c == truth.get(m), loss=L0 == truth.get(m),
+            rows.append(dict(molecule=m, challenger=c, leader=L0, agreed=best[0], fused=best[1], right=c == truth.get(m), loss=L0 == truth.get(m),
                              d_rr=(rr([c, L0] + [s for s in lst if s not in (c, L0)], truth.get(m)) - rr(lst, truth.get(m)))))
     r = pd.DataFrame(rows).sort_values('fused', ascending=False)
     return r, r.head(cap)
