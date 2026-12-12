@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import torch
 
-ROOT = Path(os.environ.get('CASMI_ROOT', r'C:\Users\GPU2\casmi26'))
+ROOT = Path(os.environ.get('CASMI_ROOT', 'casmi26'))
 sys.path.insert(0, str(ROOT / 'code_v3'))
 from casmi import chem, fpnet  # noqa: E402
 

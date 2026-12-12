@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Download the public datasets / kernel outputs the V66AG-lineage notebook mounts (skips ones already present).
-# usage: scripts/fetch_public_inputs.sh kaggle/repro_0517/kernel-metadata.json
+# usage: scripts/data/fetch_public_inputs.sh kaggle/repro/repro_0517/kernel-metadata.json
 set -u
-K=/home/rajm012/miniconda3/bin/kaggle
+K=${KAGGLE_BIN:-kaggle}
 META=$1
 for ds in $(python3 -c "import json,sys;print(' '.join(json.load(open('$META'))['dataset_sources']))"); do
   d=data/external/${ds/\//__}

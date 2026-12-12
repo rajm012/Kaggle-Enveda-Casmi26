@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Push a kernel dir when a batch slot is free, wait for the run, download its output. Does NOT submit.
-# usage: scripts/push_and_wait.sh <kernel_dir> <owner/slug>
+# usage: scripts/kaggle/push_and_wait.sh <kernel_dir> <owner/slug>
 set -u
 DIR=$1; REF=$2
-K=/home/rajm012/miniconda3/bin/kaggle
+K=${KAGGLE_BIN:-kaggle}
 deadline=$(( $(date +%s) + 20*3600 ))
 while true; do
   out=$($K kernels push -p "$DIR" 2>&1)

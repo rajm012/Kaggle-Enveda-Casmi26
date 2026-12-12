@@ -15,7 +15,7 @@ from rdkit import Chem, RDLogger
 
 RDLogger.DisableLog('rdApp.*')
 
-ROOT = Path(r'C:\Users\GPU2\casmi26')
+ROOT = Path(os.environ.get('CASMI_ROOT', 'casmi26'))
 WORK = ROOT / 'replay_audit'
 SUB = WORK / 'submission.csv'
 TEST = ROOT / 'replay_effective.parquet'

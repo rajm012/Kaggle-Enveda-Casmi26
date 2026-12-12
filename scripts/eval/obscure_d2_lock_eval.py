@@ -1,8 +1,9 @@
 from __future__ import annotations
+import os
 import csv, itertools, math, time
 from pathlib import Path
 import numpy as np
-ROOT=Path(r'C:\Users\GPU2\casmi26')
+ROOT=Path(os.environ.get('CASMI_ROOT', 'casmi26'))
 meta=np.load(ROOT/'obscure_meta.npz'); ds=np.load(ROOT/'obscure_d2_scores.npz')
 truth=np.asarray(meta['truth'],bool); fpn=np.asarray(meta['score'],float)
 d2=np.asarray(ds['score'],float); dc=np.asarray(ds['cos'],float)

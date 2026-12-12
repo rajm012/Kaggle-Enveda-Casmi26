@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Download a dataset file by file (for datasets whose bundled zip download fails). usage: fetch_dataset_files.sh owner/slug
 set -u
-K=/home/rajm012/miniconda3/bin/kaggle; DS=$1; D=data/external/${DS/\//__}; mkdir -p "$D"
+K=${KAGGLE_BIN:-kaggle}; DS=$1; D=data/external/${DS/\//__}; mkdir -p "$D"
 tok=""; files=()
 while :; do
   out=$($K datasets files "$DS" --page-size 200 ${tok:+--page-token "$tok"} 2>&1)

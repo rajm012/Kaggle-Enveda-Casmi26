@@ -1,6 +1,7 @@
 from pathlib import Path
+import os
 import numpy as np
-ROOT=Path(r'C:\Users\GPU2\casmi26'); meta=np.load(ROOT/'obscure_meta.npz'); ds=np.load(ROOT/'obscure_d2_scores.npz')
+ROOT=Path(os.environ.get('CASMI_ROOT', 'casmi26')); meta=np.load(ROOT/'obscure_meta.npz'); ds=np.load(ROOT/'obscure_d2_scores.npz')
 truth=np.asarray(meta['truth'],bool); fpn=np.asarray(meta['score'],float); d2=np.asarray(ds['score'],float)
 lsid=np.asarray(meta['lsid'],float);lpmid=np.asarray(meta['lpmid'],float);npf=(np.asarray(meta['np'],float)>0).astype(float)
 lotus=np.log1p(np.asarray(meta['lotus_refs'],float));lsyn=np.asarray(meta['lsyn'],float);plant=np.asarray(meta['plant'],float)
