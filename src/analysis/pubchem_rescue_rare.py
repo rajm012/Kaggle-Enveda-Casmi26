@@ -1,6 +1,6 @@
 """PubChem-window rescue on the rare-NP panel with REAL pool membership (the test the NP panel cannot do).
 
-Panel: data/eval_obscure/obscure_eval (scripts/obscure_np_eval.py): 240 natural products from fpnet_fold0's
+Panel: data/eval_obscure/obscure_eval (scripts/eval/obscure_np_eval.py): 240 natural products from fpnet_fold0's
 identity-held-out fold, 60 per PubMed stratum (0, 1-9, 10-99, >=100), each scored by the fold-safe FPNet against its
 full +-5 ppm PubChem window (score = fp . z, one row per IK14). Pool membership from casmi26-v2-pool/pool_meta.parquet.
 

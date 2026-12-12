@@ -14,10 +14,10 @@
 Next validation needed: **V2** (remove all of the structure's spectra and retrieve it from a structure DB with a learned scorer).
 
 ## 2026-12-02: reference submission
-- Pulled **dennis6886/casmi26-parent-spectrum-reranking V5** (public 0.515; latest V7 = 0.497) into `kaggle/repro_0515/`, as the private kernel `oppenheimer6th/casmi26-repro-0515-v5` (T4, internet off, same 17 dataset inputs plus 1 kernel input). Metadata comes from the current version, so if an input dataset has been updated since V5 the score can drift.
-- The push was blocked because both GPU batch slots are used by the Santa shards. `scripts/push_and_submit.sh` retries every 5 minutes, then waits for the run and submits. Log: `kaggle/repro_0515/push_submit.log`.
+- Pulled **dennis6886/casmi26-parent-spectrum-reranking V5** (public 0.515; latest V7 = 0.497) into `kaggle/repro/repro_0515/`, as the private kernel `oppenheimer6th/casmi26-repro-0515-v5` (T4, internet off, same 17 dataset inputs plus 1 kernel input). Metadata comes from the current version, so if an input dataset has been updated since V5 the score can drift.
+- The push was blocked because both GPU batch slots are used by the Santa shards. `scripts/kaggle/push_and_submit.sh` retries every 5 minutes, then waits for the run and submits. Log: `kaggle/repro/repro_0515/push_submit.log`.
 
-## 2026-12-02: external candidate pools (`scripts/download_external.py` → `data/external/`)
+## 2026-12-02: external candidate pools (`scripts/data/download_external.py` → `data/external/`)
 | pool | structures | in train | V1 (250 NPs) coverage |
 |---|---|---|---|
 | COCONUT 2.0 (prvsiyan) | 436,389 | **0%** (train removed) | 0% |
@@ -60,7 +60,7 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 - At 06:33 the v2f0 formula job (whole 11.75M-row candidate table plus a 10M-entry SMILES→formula dict, 8.7 GB RSS) and fp training together exhausted the 15 GB RAM. systemd then killed the entire Claude app scope, which took down training, the formula job and the submit watcher.
 - Fixes:
   - `src/formula.py` streams per molecule; workers never load the spectrum store. Parent peak is about 1.1 GB.
-  - Long jobs run sequentially in a capped user service (`systemd-run --user -p MemoryMax=10G`, `scripts/chain_fp_formula.sh`) outside the app scope.
+  - Long jobs run sequentially in a capped user service (`systemd-run --user -p MemoryMax=10G`, `scripts/kaggle/chain_fp_formula.sh`) outside the app scope.
 
 ## 2026-12-02: fp_v1 spectrum→fingerprint model (`src/train_fp.py`, `runs/fp_v1/`)
 - Peak transformer, 8.0M params, 6 epochs (18,750 steps × 512), 75 min on the local GPU.
@@ -129,7 +129,7 @@ v2f0 broken down with pop_np: NP answers (n=300) **0.436**, non-NP 0.057, low-do
 - Top gain features (all4): lib_max, rr_fp_cos, pc_lsynonyms, pc_lsid, r_popf, r_lib, fp_rank.
 - **Caveat:** V2 answers are spectral-library compounds, so they're better documented than hidden class-2 answers (Enveda NPs with no public spectra). The prior features may transfer worse than these numbers suggest.
 
-## 2026-12-02: Kaggle packaging (`kaggle/ours_v1`, dataset `casmi26-ours-assets`)
+## 2026-12-02: Kaggle packaging (`kaggle/submissions/ours_v1`, dataset `casmi26-ours-assets`)
 - CPU-only notebook, which avoids the 2-GPU-session limit. RDKit 2026.03.3 comes from the `metric/rdkit-2026-3-3-wheel` dataset; the PubChem tier from `dmitriigluzdov/casmi26-pubchem-popularity-prior`.
 - It runs `src.predict` end to end and falls back to a valid placeholder file on any error.
 - **Kaggle v1 commit run:** 1213 public test spectra / 400 molecules, 3176 s on 4 CPUs (fp scoring of 4.6M candidates is 2350 s of that). 400 lists of 25, no fallback. Not submitted yet.
@@ -203,7 +203,7 @@ Scripts: `src/analysis/panel_priors.py`, `panel_robust.py`, `panel_top25.py`, `p
 - **Variants this suggests:** gentle = 0.520 + final top-25 re-rank 0.5 plant / 0.5 np (low risk); bold = PubChem-channel doc weight 0.15 -> ~0.05, promotion gate without pop >= 5 (higher S instead), plant bonus (needs a patched frozen source + hash). The bold one is also the natural second final pick: decorrelated from the documentation-heavy public crowd.
 
 ## 2026-12-04: real held-out natural products — the NP bonus is far too weak in the PubChem channel
-`scripts/obscure_np_eval.py` (sandboxed, laptop GPU, 7.6 min): 240 natural products from the fold-safe FPNet's
+`scripts/eval/obscure_np_eval.py` (sandboxed, laptop GPU, 7.6 min): 240 natural products from the fold-safe FPNet's
 identity-held-out fold (fpnet_fold0 never saw them), 60 per PubMed stratum (0, 1-9, 10-99, 100+), each ranked in its
 full PubChem window (+-5 ppm, one row per InChIKey-14; median window 783-3,683). Analysis: `src/analysis/obscure_priors.py`,
 `obscure_channel.py`; tables in `docs/obscure_priors.txt`, `docs/obscure_channel.txt`.
@@ -217,7 +217,7 @@ full PubChem window (+-5 ppm, one row per InChIKey-14; median window 783-3,683).
 - Caveat: every answer here is NP-catalogued by construction; a non-NP answer is pushed down by NP decoys (window NP
   share 2.3%). The hidden set is Enveda natural products. NP_BONUS also enters the `pop >= 5` promotion gate, so the
   variant opens rank-1 promotion for NP-catalogued PubChem proposals (S > 6 still required).
-- Kernel `kaggle/var_npboost` = 0.520 + NP_BONUS 6.67 (built with `scripts/make_variant.py`, which patches the pinned
+- Kernel `kaggle/submissions/var_npboost` = 0.520 + NP_BONUS 6.67 (built with `scripts/build/make_variant.py`, which patches the pinned
   source and recomputes FROZEN_SHA256 and the packed-cell hash).
 - **Correction (gate check):** 99.4% of NP-flagged PubChem rows (panel windows) and 94% of the held-out NP answers are
   already in the v2 pool, and the PubChem channel skips pool structures. So `var_npboost` only touches the 0.6% of
@@ -261,7 +261,7 @@ score any structure without running downloaded code). Results in `data/val/{miss
   The full local replay (with swap) will give per-cell timings to scale.
 
 ## 2026-12-04: full local replay of 0.517 (V66AG + vt_tail_restore) and the hidden-run time budget
-**Replay** (`scripts/replay_0517_gated.sh`, 4-CPU parity, RTX 4050, 16 GB swap): exit 0, 0 tracebacks. Engine 2 2865 s
+**Replay** (`scripts/sandbox/replay_0517_gated.sh`, 4-CPU parity, RTX 4050, 16 GB swap): exit 0, 0 tracebacks. Engine 2 2865 s
 (standalone) + notebook 7508 s = 2.9 h for 250 molecules / 1184 spectra. Frozen pipeline cell 4915 s (ICE 1246 s, GL 317 s
 on GPU), then ExtLib 92, P5 tail 834, FR 3-25 57, APRIOR 59, UNIQ 14, NPX 67 (gate failed, no-op), NPF 49 (no-op),
 E180X 3, analog 316, VT overlay 805, vt_tail_restore 130 s.
@@ -276,7 +276,7 @@ for some stages, but the margin is clearly thin. The analog channel starts at 2.
 hidden run against its 6.5 h guard); the VT overlay and ICE+GL v2 take whatever is left of 8.75 h. **The +0.002/+0.003
 LB steps credited to these stages may come from runs where they were skipped or cut.** Commit runs are smoke
 (the 0.515 copy finished in 593 s), so no public log shows hidden-run timings.
-**Probe `kaggle/probe_timing`** = repro_0520 + a final cell counting k = late stages skipped or time-cut (analog
+**Probe `kaggle/probes/probe_timing`** = repro_0520 + a final cell counting k = late stages skipped or time-cut (analog
 skipped, VT lists missing for >5% of molecules, ICE+GL v2 budget below the nominal 1500 s) and replacing the lists of
 hash buckets 0..3k-1 of 10 by 'C': public ~0.520 / 0.36 / 0.21 / 0.05 for k = 0/1/2/3, exactly 0.000 if the cell
 fails. k = 0 doubles as the 0.520 reproduction anchor, so it replaces `repro_0520` in the submission queue.
@@ -293,7 +293,7 @@ lists in the sandbox (`formula_consensus` overlay, c35, scale 1.35):
 - **VT overlay costs 0.0095 on 0.520-equivalent lists.** It moved 15 answers, all down (1->2 x2, 2->3 x4, 3->11 x5, ...),
   and never up: here every answer is in the pool, and its gain domain (answer only in the 47.7M VT tier) held 2/250
   panel answers. It is also ~805 s locally (~1 h+ on the hidden run), time the guarded stages after it may need.
-  Kernel `kaggle/var_novt` = 0.520 with the VT call replaced by a print (packed cell 33 re-packed, hash updated).
+  Kernel `kaggle/submissions/var_novt` = 0.520 with the VT call replaced by a print (packed cell 33 re-packed, hash updated).
 - **The overlay's +0.045 here vs ~+0.003 on the board:** the replay answers are famous, so documentation priors are
   ~15x over-rewarded locally. Treat replay gains of documentation-type changes as upper bounds.
 - **Plant/NP final re-rank** (`src/analysis/replay_rerank.py`): +0.019 on 0.517 lists (21 up, 2 down; gains only when
@@ -335,7 +335,7 @@ changes and replay losses are upper bounds for spectrum-type changes.
   0.5 -> 0.65 (+ AGREE_TOWER) -> 0.522; weight 0.75 + FW budget 1500 -> 3000 s + FCLC (swap the leader only when ICE
   and GLACIER both pick the same rank-2/3 isomer with a margin) -> 0.523. Every step adds simulator weight below
   rank 1, the direction the isomer-group analysis predicts for undocumented answers. Exact copy built:
-  `kaggle/repro_0523` (not yet submitted). `var_novt` superseded (built on 0.520).
+  `kaggle/repro/repro_0523` (not yet submitted). `var_novt` superseded (built on 0.520).
 
 ## 2026-12-05: simulator weight below rank 1 (`src/analysis/fuse_sim.py`)
 Re-implemented rerank_multi (z(base) + lam*z(ICE) + lam*z(GLACIER) in same-formula groups of the top 25) on the
@@ -350,7 +350,7 @@ lam 0.75 -> 1.5 costs 0.0044 on famous answers and gains 0.035 on undocumented o
 hidden answers that are in the list are undocumented (break-even), which the board (0.52 vs replay 0.94) suggests.
 Caveat: ICEBERG/GLACIER were trained on public (famous) spectra, so their accuracy on obscure molecules is likely
 lower than here. Consistent with the public steps 0.5 -> 0.65 -> 0.75 each adding ~+0.001.
-Kernel `kaggle/var_fuse150` = repro_0523 with FUSE_W_ICE = FUSE_W_GL = 1.5 (one constant changed).
+Kernel `kaggle/submissions/var_fuse150` = repro_0523 with FUSE_W_ICE = FUSE_W_GL = 1.5 (one constant changed).
 
 ## 2026-12-05: rank-1 unlock (FCLC) settings (`src/analysis/fclc_sim.py`)
 On top of the KEEP1 fusion, same scenarios (engine-1 condition dropped: not simulable for undocumented answers):
@@ -361,7 +361,7 @@ On top of the KEEP1 fusion, same scenarios (engine-1 condition dropped: not simu
 | FCLC 0.523 gaps, any rank | 0.9406 | 0.2984 |
 | gaps 0.02 / rel 0.08, max rank 5 | 0.9346 | 0.3101 |
 At 0.523's margins no famous answer is ever swapped out, so the unlock is free there; smaller margins start costing.
-Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUIRE_ENGINE1 False (next submission).
+Kernel `kaggle/submissions/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUIRE_ENGINE1 False (next submission).
 
 ## 2026-12-05: D2 as a rare-answer reranker (rank-1 locked and unlocked)
 - Rebuilt the held-out rare-NP top-25 evaluation: 240 natural products, 770,184 candidates, fold-safe FPNet bed.
@@ -392,7 +392,7 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
 - **New probe: frozen UltraMS → 10,226-bit fp head** (`ultrams_head.py`, weights `ultrams_model.pt`, Apache-2.0).
   UltraMS runs at ~425 spectra/s on the 5080. Pipeline: embed 776,901 train spectra (≤3/struct, sqrt intensities squared back
   to raw), train a 1024→2048→10226 BCE head identity-disjoint, score the 770,184 panel candidates, fuse with base+D2.
-  Scheduled task `casmi_ultrams`; log `C:\Users\GPU2\casmi26\ultrams_full.log`. Smoke run (3k structs) end-to-end in 50 s,
+  Scheduled task `casmi_ultrams`; log `C:\Users\<box-user>\casmi26\ultrams_full.log`. Smoke run (3k structs) end-to-end in 50 s,
   panel 0.003 (undertrained, as expected). Full-run verdict pending.
 
 ## 2026-12-07: multi-spectrum fusion + full-PubChem coverage audit (GPU box)
@@ -424,7 +424,7 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
 - Second bug behind it: `chem.neutral_mass` takes arrays; the cell passed scalars (`len() of unsized object` on all
   400 molecules). The earlier `repro-0525-lotus` kernel had the same bug, so the +0.022 panel number was never tested on LB.
 - Submission 59540952 ("0.531 + LOTUS") is therefore **plain sanpier 0.531 on our account**: it is the anchor.
-- v2 (`kaggle/s531_lotus`, source `kaggle/repro_0525/rescue_lotus.py`) dry-run in bwrap with the real Kaggle layout:
+- v2 (`kaggle/submissions/s531_lotus`, source `kaggle/repro/repro_0525/rescue_lotus.py`) dry-run in bwrap with the real Kaggle layout:
   inputs found, 0 errors over 400 molecules (no insertions against a dummy `CCO` list, as expected: real candidates
   score ~-90, `CCO` ~0). Push queued behind the 2-GPU-session limit.
 - The apex-530 copy scored 0.508 vs the author's 0.530. That notebook has many runtime guards (TIME_GUARD_HOURS 7.5,
@@ -451,14 +451,14 @@ Kernel `kaggle/var_fuse150_fclc25` = var_fuse150 + FCLC_MAX_RANK 25 + FCLC_REQUI
   (+ FPNet LOTUS rescue, positions 1-8). Read the three scores as two separate deltas.
 - Rescue design check: it skips LOTUS candidates already in the list and computes the +10 gap among unlisted ones only,
   same as on the panel, so the panel tuning still applies.
-- New watcher `scripts/lotus_v2_chain.sh`: waits for the v2 push, then the run, and submits only if the log shows
+- New watcher `scripts/kaggle/lotus_v2_chain.sh`: waits for the v2 push, then the run, and submits only if the log shows
   `[LOTUS] inputs` and no `FAIL-CLOSED` (user approved submitting v2).
 
 ## 2026-12-08 — T4 x2 queue stall; re-push; combo kernel staged
-- gl-ft v1 and repro-0531 v1 sat QUEUED ~5 h (forum 765862: T4 x2 commits since Dec 5 often never start; a fresh push can start in a minute; queued runs hold a GPU slot and can only be cancelled in the web UI). Cancelled both in the UI; ftgl_chain re-pushes kaggle/gl_ft (streaming loader), push_when_free pushes s531-lotus v2, repro_repush.sh re-pushes repro-0531 after 20 min and submits it on COMPLETE.
+- gl-ft v1 and repro-0531 v1 sat QUEUED ~5 h (forum 765862: T4 x2 commits since Dec 5 often never start; a fresh push can start in a minute; queued runs hold a GPU slot and can only be cancelled in the web UI). Cancelled both in the UI; ftgl_chain re-pushes kaggle/train/gl_ft (streaming loader), push_when_free pushes s531-lotus v2, repro_repush.sh re-pushes repro-0531 after 20 min and submits it on COMPLETE.
 - GPU quota at the time: 10:45 / 30 h this week.
 - Public LB moved: top 0.578, ~20th place 0.546. No public notebook above 0.531 (swx7ppj "...-541" is e160 + nb12 with a multispectrum-adjudication cell that is off / has no score cache).
-- kaggle/s531_combo staged (not pushed): s531-ftgl + LOTUS rescue cell + LOTUS dataset. Candidate final pick if both ftgl and LOTUS v2 beat their anchors.
+- kaggle/submissions/s531_combo staged (not pushed): s531-ftgl + LOTUS rescue cell + LOTUS dataset. Candidate final pick if both ftgl and LOTUS v2 beat their anchors.
 
 ## 2026-12-08 (Molecule-2): documentation-free PubChem-window rescue — not validated, do not ship yet
 Script: `src/analysis/pubchem_rescue_sim.py` (our code only; CPU, ~7 min). NP panel benchmark (250 Enveda examples, 3
@@ -475,7 +475,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   NP members vs 3% of window rows, and with w_np = 0 the gain is exactly 0 (w_np 0.5 / 1.0 / 1.5: +0.028 / +0.060 /
   +0.078). The panel cannot measure the real target, answers genuinely missing from the pool.
 - Real test needed: the rare-NP 240 panel on the GPU box (14/240 truths absent from the pool, real membership). Upper
-  bound there if all 14 were inserted at position 2: +0.029 on that panel. The box (192.168.0.100 / .106) did not
+  bound there if all 14 were inserted at position 2: +0.029 on that panel. The GPU box did not
   answer ssh from the laptop on 2026-12-08, so this is parked. No kernel cell was written; nothing to submit.
 
 ### 2026-12-08 (Molecule-2): rare-NP 240 panel gate with real pool membership: FAIL, do not ship the PubChem-window rescue
@@ -499,7 +499,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 
 ### 2026-12-08 (Molecule-2): leak-free Enveda-180 panel; adding fold-safe folds 1-4 to the FPNet bank helps (+0.016)
 - **Why D2 failed on the board:** D2 lock scored 0.491 and unlock 0.385, against the anchor's 0.508, although the rare-NP panel predicted +0.03 / +0.10. The panel's answers come from the competition train set, and a model trained on all of train has likely seen them. **Rule: the rare-NP panel can judge fold-safe models only.**
-- **New panel** (`scripts/e180_panel_eval.py`, sandboxed, laptop GPU, 27 min; mounts in `kaggle/e180_panel`, never pushed; output `data/eval_e180/e180_eval/`):
+- **New panel** (`scripts/eval/e180_panel_eval.py`, sandboxed, laptop GPU, 27 min; mounts in `kaggle/eval/e180_panel`, never pushed; output `data/eval_e180/e180_eval/`):
   - 391 enveda-180 structures (aryanawasthiteykik/casmi26-e180-not-in-train: Enveda timsTOF, 0 in train, 0 in the v2 pool), with [M+H]+ spectra merged (up to 8 per structure);
   - each ranked in its full ±5 ppm PubChem window (median 6,923 rows);
   - scored by 9 FPNets: fold-safe folds 0-4, A and B (v3, the bank behind the 0.531 UNIQ evidence and the analog features), full1 and v4b (byte-identical in effect to A).
@@ -529,7 +529,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   - Only 6 pairs have the structure in both top-25 lists.
   - Verdict: the folds-1-4 bank does nothing for UNIQ. Drop it.
 - **GLACIER bed:**
-  - Code: `scripts/e180_glacier_eval.py` (sandbox, mounts `kaggle/e180_glacier`, needs `data/eval_e180/ice_site` copied from the replay's wheel site) and `src/analysis/e180_glacier.py`.
+  - Code: `scripts/eval/e180_glacier_eval.py` (sandbox, mounts `kaggle/eval/e180_glacier`, needs `data/eval_e180/ice_site` copied from the replay's wheel site) and `src/analysis/e180_glacier.py`.
   - Lists = the top 25 by the A+B+fold0 bank, 391 molecules, truth in the top 25 for 84%.
   - Scoring: gl_runner exactly as in the pipeline, with QTOF token and summed-CE 20/40/60 because e180 has no CE. The stock checkpoint takes 173 s on the laptop GPU.
   - **Stock GLACIER, truth inside its same-formula group** (329 groups): in-group MRR 0.731, against 0.601 for the FPNet base and 0.178 for chance.
@@ -560,14 +560,14 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   the pipeline gains only ~+0.002; the value is in letting GLACIER move rank 1. e180's base is FPNet-only (weaker
   than the 0.531 leader, which has library/ensemble evidence), so the "open" numbers overstate the LB effect; the
   0.522 authors kept the lock for LB reasons. Conservative route: C2 arm 'b' (swap only with 4/4 neural agreement +
-  fused margin > 0, cap 15) = staged kaggle/s531_ftgl_b.
+  fused margin > 0, cap 15) = staged kaggle/submissions/s531_ftgl_b.
 - Molecule-2 independent re-run + paired bootstrap over the 329 groups: in-group ft - stock = +0.069, 95% CI [+0.038, +0.101], 86 groups up / 44 down.
 
 ### 2026-12-09 (Molecule-2): e160 fusion and C2 arm b on the leak-free e180 panel
-- **Setup:** `scripts/e180_e160_eval.py` (bwrap, mounts in `kaggle/e180_e160`) exec's the 0.531's decoded e160 cell on the e180 top-25 lists, with IS_RERUN=True, LIB_MAX={}, and test.parquet built from e180 [M+H]+ (CE guessed as [20,40,60]). It runs twice, stock and ft GLACIER (8 + 11 min).
+- **Setup:** `scripts/eval/e180_e160_eval.py` (bwrap, mounts in `kaggle/eval/e180_e160`) exec's the 0.531's decoded e160 cell on the e180 top-25 lists, with IS_RERUN=True, LIB_MAX={}, and test.parquet built from e180 [M+H]+ (CE guessed as [20,40,60]). It runs twice, stock and ft GLACIER (8 + 11 min).
   - All 391 lists were scored by V10 (2 seeds), V9, CP, V11 (2 seeds), ICE and GL. Rank 1 never moved (KEEP1).
   - jnliang v10/v9/v7-crossphys/v11/v7-xinst were downloaded (user OK) to `data/external/jnliang__*`.
-- **ICEBERG alone** (`scripts/e180_glacier_eval.py`, 634 s), same-formula in-group MRR: ICE 0.703, stock GL 0.731, ft GL 0.800.
+- **ICEBERG alone** (`scripts/eval/e180_glacier_eval.py`, 634 s), same-formula in-group MRR: ICE 0.703, stock GL 0.731, ft GL 0.800.
 - **Weights grid** (`src/analysis/e180_e160.py`, step 6 re-implemented). The re-implementation reproduces the cell's own output (0.5337 vs 0.5339 stock), so the grid is faithful.
   - Δ vs current, 95% CI, stock / ft:
 
@@ -608,7 +608,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
   [-0.0006, +0.0020], GL 1.0 renormalised +0.0007 [-0.0005, +0.0022], ICE .20/GL .40 +0.0001. Unnormalised GL .75
   (sum 1.5) +0.016 comes from more total rescorer weight against e180's weak FPNet base (44 of 45 up-lists are ones where
   the neural sum, not GL, ranks the truth better). e180 cannot tell whether more rescorer weight helps the stronger
-  0.531 order, so no GL-weight variant. scripts/make_glw_variant.py kept for reference.
+  0.531 order, so no GL-weight variant. scripts/build/make_glw_variant.py kept for reference.
 - Arm b evidence unaffected (top 15: 9 right / 0 wrong; fires on 1.4% of right leaders).
 - **Arm-b cap curve on e180** (from `data/val/e180_armb.csv`, sorted by fused margin), ft GL:
 
@@ -638,7 +638,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 - The C2 cell applies ONE arm: `sel = fires[C2_ARM]`. The 0.531 is the 0.527 + C2 arm a (cap 15, ICE/GL-blind lists). So s531-ftgl-b (59568144) and s531-ftgl-b30 DROP arm a's swaps: their score = 0.531 − (arm a gain) + (arm b gain). Read 59568144 against that, not against plain 0.531.
 - Arms a and b are disjoint by construction (a: lists no ICE/GL score; b: lists with one), so they stack.
 - e180 decomposition (ft GLACIER, 391 mols, MRR 0.5355): truth at r1 35.5%, r2 22.3%, r3-5 22.0%, r6-25 4.6%, never in list 15.6%. Leader has the truth formula in 96% of truth-present misses. Blind r1<->r2 swap: −0.067. So selective rank-1 swaps are the lever.
-- kaggle/s531_ftgl_ab30: arm a cap 15 (as deployed) + arm b cap 30, fused floor 1.5; per-arm caps (C2_CAPS), overlap assert, audit with_a. Prerun only (scripts/ftglab30_prerun.sh, no submit). b30 v1 also prerunning.
+- kaggle/submissions/s531_ftgl_ab30: arm a cap 15 (as deployed) + arm b cap 30, fused floor 1.5; per-arm caps (C2_CAPS), overlap assert, audit with_a. Prerun only (scripts/kaggle/ftglab30_prerun.sh, no submit). b30 v1 also prerunning.
 
 ### 2026-12-09 05:13 UTC — ft GLACIER scored
 - 59567449 (0.531 + fine-tuned GLACIER, arm a) = **0.531**. As expected: with KEEP1 and arm a, GLACIER only reorders ranks 2-25 (e180 predicted +0.0016 there), below 3-decimal resolution. Its value is only via rank-1 swaps (arm b / ab30).
@@ -651,7 +651,7 @@ scenarios, 1.94M PubChem window rows), fold-safe FPNet (`fold0_full`) for baseli
 
 ### 2026-12-09 ~08:20 UTC — combo scored; ab30 submit armed
 - 59572408 (0.531 + ft GLACIER + LOTUS rescue, arm a) = **0.531**. Ladder: every arm-a variant = 0.531; arm b instead of a = 0.527.
-- ab30 run v1 COMPLETE. User OK to submit; scripts/ftglab30_submit.sh submits it as soon as ftglab30_prerun.sh logs READY (ft ckpt, n_gl_scored>0, LOTUS clean, arm b, with_a true); never on NOT READY.
+- ab30 run v1 COMPLETE. User OK to submit; scripts/kaggle/ftglab30_submit.sh submits it as soon as ftglab30_prerun.sh logs READY (ft ckpt, n_gl_scored>0, LOTUS clean, arm b, with_a true); never on NOT READY.
 
 ### 2026-12-09 08:30 UTC — e180: 4-neural agreement rule vs cap (arm a's ranking too)
 From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same-formula challenger and fused > 0):
@@ -670,7 +670,7 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 ## 2026-12-09 (Molecule-2): second GLACIER fine-tune seed on the GPU box; seed ensembles are null on e180
 - Box setup: RDKit is blocked natively on the box by Windows Application Control, so training runs in WSL (casmi2 env +
   `~/casmi26/gl_site`: pytorch_lightning 2.4.0, lightning_utilities, torchmetrics, einops, tqdm). Scheduled tasks
-  `casmi_glft` (run_glft.sh) and `casmi_e180gl` (run_e180gl.sh), outputs `C:\Users\GPU2\casmi26\glft\`.
+  `casmi_glft` (run_glft.sh) and `casmi_e180gl` (run_e180gl.sh), outputs `C:\Users\<box-user>\casmi26\glft\`.
   One gl_ft process takes ~31 GB of WSL's 31 GB: two at once crashed the WSL VM (05:04 UTC), so runs are sequential.
   `src/train/gl_ft.py` gained `--cache` (shared prep) and `--no-step-ckpts` (keep best + last only; box C: had 1.8 GB free,
   4.8 GB after deleting ultrams_emb/ultrams_model/dreamsfp_d2/ultra_smoke_* with the user's OK).
@@ -723,7 +723,7 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 - Molecule-2: GLACIER seed ensembles null on e180 (in-group 0.79-0.80 vs 0.800); full-0.531 replay on e180 rejected (NP prior + in-pool channel make its leader unrepresentative; 4-8 h rerun).
 
 ### 2026-12-09 10:05 UTC — a30b30 staged and prerunning
-- kaggle/s531_ftgl_a30b30 = ab30 with arm a cap 30 (one line). Prerun only: scripts/ftgla30b30_prerun.sh (retries the log download to avoid the 429 false NOT READY that hit b30). Commit run ≈ 52 GPU min.
+- kaggle/submissions/s531_ftgl_a30b30 = ab30 with arm a cap 30 (one line). Prerun only: scripts/kaggle/ftgla30b30_prerun.sh (retries the log download to avoid the 429 false NOT READY that hit b30). Commit run ≈ 52 GPU min.
 - Submitting it needs the user's OK; natural trigger is ab30 (59592363) holding ≥ 0.531.
 
 ### 2026-12-09 10:20 UTC — GLACIER checkpoint choice (Molecule-2's k7 / seed rows)
@@ -733,7 +733,7 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 
 ### 2026-12-09 12:55 UTC — k7last folded into the final-pick kernel (user OK)
 - New private dataset oppenheimer6th/casmi26-glacier-k7last: Molecule-2's k7 run, step-20k checkpoint, saved as glacier_timstof.pt (sha256 5dc3e8c9d05a93f9…), plus its log.jsonl.
-- kaggle/s531_ab30_k7 = ab30 (arm a cap 15 + arm b cap 30, floor 1.5) with casmi26-glacier-timstof replaced by casmi26-glacier-k7last (the cell rglobs glacier_timstof.pt; only one copy is mounted). Prerun only: scripts/ab30k7_prerun.sh; gate also requires the FT path to be the k7last dataset.
+- kaggle/submissions/s531_ab30_k7 = ab30 (arm a cap 15 + arm b cap 30, floor 1.5) with casmi26-glacier-timstof replaced by casmi26-glacier-k7last (the cell rglobs glacier_timstof.pt; only one copy is mounted). Prerun only: scripts/kaggle/ab30k7_prerun.sh; gate also requires the FT path to be the k7last dataset.
 - a30b30 v1 READY (would fire 1 on the visible). Not submitted.
 
 ### 2026-12-09 (Molecule-2): training-free fragmentation score adds to the e160 fusion on both leak-free beds
@@ -763,12 +763,12 @@ From data/val/e180_armb.csv (ft, 173 lists where V10/V9/CP/V11 all prefer a same
 
 ### 2026-12-09 13:05 UTC — fragmentation score wired as a 7th e160 member (prerun only)
 - Molecule-2's training-free MetFrag-style score (src/analysis/e180_frag.py, 'pen', 3 cuts): e160 fusion + λ .5, rank 1 kept: e180 +0.0069 [+0.0036, +0.0104]; held-out NPs +0.0084 [+0.0011, +0.0153]; random-peak null ≈ 0. Below public resolution (~0.9 molecule), but leak-free on two chemistries.
-- kaggle/frag_patch/{frag_defs,frag_step}.py, applied by scripts/make_frag_variant.py to the packed cell 37: top-level defs (fork-Pool safe), a scoring step before step 6 (ranks 2-25 of the fused lists, [M+H]+ / [M-H]- only, budget min(900 s, 0.3 × (time left − 40 min)), rerun failure → empty = 0.531 fusion), then `_frag_out[mid]` appended as a 7th member with λ 0.5 in every branch where it scored.
+- kaggle/patches/frag_patch/{frag_defs,frag_step}.py, applied by scripts/build/make_frag_variant.py to the packed cell 37: top-level defs (fork-Pool safe), a scoring step before step 6 (ranks 2-25 of the fused lists, [M+H]+ / [M-H]- only, budget min(900 s, 0.3 × (time left − 40 min)), rerun failure → empty = 0.531 fusion), then `_frag_out[mid]` appended as a 7th member with λ 0.5 in every branch where it scored.
 - Local checks: ported scorer = Molecule-2's scores exactly (200 cands, max |Δ| 0); the step exec'd at top level with a fork Pool scored 120 e180 molecules in 7.3 s, max |Δ| 0.
-- kaggle/s531_ab30_k7_frag = ab30-k7 + this. Prerun (scripts/ab30k7frag_prerun.sh) gates also on `[FRAG] ... "frag_status": "ok"`. Not submitted.
+- kaggle/submissions/s531_ab30_k7_frag = ab30-k7 + this. Prerun (scripts/kaggle/ab30k7frag_prerun.sh) gates also on `[FRAG] ... "frag_status": "ok"`. Not submitted.
 
 ### 2026-12-09 13:40 UTC — ab30-k7-frag submit armed (user OK, given here and in Molecule-2's session)
-- scripts/ab30k7frag_submit.sh submits v1 once ab30k7frag_prerun.sh logs READY (k7last ckpt, GLACIER scored, LOTUS clean, arm b + with_a, `[FRAG]` ok).
+- scripts/kaggle/ab30k7frag_submit.sh submits v1 once ab30k7frag_prerun.sh logs READY (k7last ckpt, GLACIER scored, LOTUS clean, arm b + with_a, `[FRAG]` ok).
 - Incident: the first start's READY grep still pointed at `[ftgl-ab30]` (the sed copy didn't rewrite the escaped pattern), so it matched ab30's old READY and tried to submit while the kernel was still RUNNING. Kaggle rejected it (400), no submission was created, and the script was killed before any retry. Pattern fixed to `[ab30-k7-frag]` and restarted. Lesson: grep the copied script for the old tag before starting a submit chain.
 
 ### 2026-12-09 15:52 UTC — ab30-k7-frag submitted: 59609684

@@ -1,4 +1,4 @@
-"""The 0.531's e160 fusion and the C2 arm-b rank-1 swap on the leak-free e180 panel (scripts/e180_e160_eval.py).
+"""The 0.531's e160 fusion and the C2 arm-b rank-1 swap on the leak-free e180 panel (scripts/eval/e180_e160_eval.py).
 
 Inputs: data/eval_e180/e160_{stock,ft}/scores.json (member scores V10, V9, CP, V11, ICE, GL from the cell itself) and
 submission.csv (the cell's own output with its current weights); truth from data/eval_e180/e180_gl/lists.parquet.

@@ -1,4 +1,4 @@
-"""GLACIER checkpoints as same-formula isomer re-scorers on the leak-free e180 panel (scripts/e180_glacier_eval.py).
+"""GLACIER checkpoints as same-formula isomer re-scorers on the leak-free e180 panel (scripts/eval/e180_glacier_eval.py).
 
 Lists = top 25 by the 3-model FPNet bank. For each GLACIER checkpoint:
   in-group: molecules whose truth shares its formula with >= 1 other list member that GLACIER scored -> truth's MRR

@@ -1,4 +1,4 @@
-"""Evaluate candidate priors on real held-out natural products (output of scripts/obscure_np_eval.py).
+"""Evaluate candidate priors on real held-out natural products (output of scripts/eval/obscure_np_eval.py).
 
 Answers come from the fold-safe FPNet's held-out fold, in four PubMed strata; each is ranked within its full
 PubChem window (+-5 ppm, one row per InChIKey-14). S = z(fp) + lam*pop + mu*plant + nu*np, with pop = ln(1+SID) +

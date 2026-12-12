@@ -1,0 +1,15 @@
+{
+  "id": "local/e180-glacier",
+  "title": "local sandbox mounts for scripts/eval/e180_glacier_eval.py (never pushed)",
+  "code_file": "none.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "dataset_sources": [
+    "ahmedberatozer/casmi26-glacier",
+    "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+    "aryanawasthiteykik/casmi26-e180-not-in-train",
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets"
+  ],
+  "kernel_sources": [],
+  "competition_sources": []
+}

@@ -1,4 +1,4 @@
-"""Compare FPNet checkpoints and ensembles on the leak-free enveda-180 panel (scripts/e180_panel_eval.py).
+"""Compare FPNet checkpoints and ensembles on the leak-free enveda-180 panel (scripts/eval/e180_panel_eval.py).
 
 Every model here is either fold-safe (folds 0-4) or full-train (A, B, full1, v4b); no e180 structure is in train, so
 the full-train models get no memorisation advantage, unlike on the rare-NP panel. Ranking = score over the +-5 ppm

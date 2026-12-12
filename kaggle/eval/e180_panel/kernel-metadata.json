@@ -1,0 +1,15 @@
+{
+  "id": "local/e180-panel",
+  "title": "local sandbox mounts for scripts/eval/e180_panel_eval.py (never pushed)",
+  "code_file": "none.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "dataset_sources": [
+    "dmitriigluzdov/casmi26-fold-safe-fpnet",
+    "dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets",
+    "dmitriigluzdov/casmi26-pubchem-popularity-prior",
+    "aryanawasthiteykik/casmi26-e180-not-in-train"
+  ],
+  "kernel_sources": [],
+  "competition_sources": []
+}
