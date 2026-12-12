@@ -797,3 +797,29 @@ Neither the k7last swap nor the frag member moved a public rank-1 by a net swap 
 - `src/analysis/e180_armc.py`: in the leader's same-formula group, fused = z(base) + CUR·z(ICE, GL k7last, V10, V9, CP, V11) + 0.5 z(frag pen), rank 1 open, arm b top 30 excluded. 41 fires, 24 right, 0 wrong, net d_rr +12.95 (+0.033 on 391). Adding GL & ICE, frag, or ≥3/4-neural filters changes nothing (same 41). 39 of the 41 are arm b fires past cap 30; only 2 are new. So arm c is just a larger arm b cap.
 - Arm b on e180 by fused floor: 0 → 173 fires / 2 wrong; 0.5 → 141 / 0; 1.5 → 96 / 0; 3.0 → 35 / 0. e180 fires on 44% of lists because its FPNet leaders are weak (36% right). On the 12 visible test lists arm b fired once at floor 1.5, and public b15 / ab30 netted ~0 swaps, so test leaders are much stronger and e180 can't set the cap or floor.
 - Tables: data/val/e180_armc.csv, e180_armc_rows.csv. No kernel change.
+
+### 2026-12-10 (Molecule-2): frag scorer variants: shipped setting is on a plateau
+- `src/analysis/frag_variants.py`: 5 fixed variants vs the shipped pen (lam .5, rank 1 kept), on both leak-free beds.
+  Shipped `ref` reproduces e180 +0.0069 and NP +0.0084.
+- Change vs ref, e180 / NP:
+  - tight tolerance 5 ppm + 1 mDa: -0.0004 / -0.0002;
+  - penalty 0.3^(k-1): +0.0010 [+0.0001, +0.0021] / +0.0006 (CI spans 0);
+  - penalty 0.7: +0.0010 / -0.0021 [-0.0044, -0.0001];
+  - raw-intensity weight: -0.0002 / -0.0007;
+  - H shifts |j| <= 1: +0.0012 / +0.0006 (both CIs span 0).
+- No variant is clearly better on both beds. Keep the shipped scorer; no kernel change.
+- Box: k7_40k (k7 recipe, 40k steps, last-only checkpoints) started 06:26 UTC, ETA ~12:30 UTC.
+
+### 2026-12-12 (Molecule-2): k7 at 40k steps: null vs k7last; pick 1 unchanged
+- Box run k7_40k: k7 recipe (seed 2, k 7, contr 1.0), 40k steps, LR annealed to 0.1x at the end. In-run val peaked at
+  0.985 (step 8k); last 0.982.
+- e180 vs k7last (paired, 391 mols; `REF=k7last python -m src.analysis.e180_gl_ens`):
+  - in-group 0.819 vs 0.802 (+0.017, [-0.003, +0.037]);
+  - KEEP1 .65: 0.5417, -0.0006 [-0.0029, +0.0017];
+  - open .65: +0.0070 [+0.0001, +0.0150];
+  - mean of the two checkpoints: KEEP1 +0.0002.
+- Longer training sharpens in-group ranking, but that does not reach the deployed KEEP1 metric. No fold-in.
+  k7last vs ft still holds: +0.0040 [+0.0015, +0.0070].
+- Box housekeeping: a "/sc once /st 23:59" schtasks trigger fired again at 23:59 IST (18:29 UTC). That explains the
+  doubled k7_40k start and the Dec 9 stray e180 runs. All three casmi_* tasks are deleted. C: has 3.5 GB free; prep
+  cache removed. Checkpoint: data/eval_e180/gl_ckpt/k7_40klast.pt (laptop only).
