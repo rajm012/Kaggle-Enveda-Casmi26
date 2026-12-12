@@ -1,11 +1,23 @@
+# environments and caches
 .venv/
-data/
-refs/
-submissions/*.csv
 __pycache__/
 *.pyc
 .ipynb_checkpoints/
-runs/
-kaggle/*/output*/
+
+# data, downloads and run outputs (never committed)
+/data/
+/refs/
+/refs_*/
+/runs/
+submissions/*.csv
 *.log
-kaggle/assets*/
+*.pt
+/dataset-metadata.json
+
+# Kaggle run outputs and private dataset staging
+kaggle/**/output*/
+kaggle/**/last_run.log
+kaggle/datasets/assets_v1/
+kaggle/datasets/replay_d2_assets/
+kaggle/datasets/gl_k7last_ds/log.jsonl
+kaggle/train/gl_ft/ds/
